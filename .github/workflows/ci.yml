@@ -37,6 +37,15 @@ jobs:
       - run: pnpm --filter api test
         env:
           TEST_DATABASE_URL: postgresql://civic:civic@localhost:5432/civic_test
-      - uses: gitleaks/gitleaks-action@v2
+      # The CLI, not gitleaks-action: the action needs a licence key in organisation repos.
+      - name: Scan for leaked secrets
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$file"
+          echo "$GITLEAKS_SHA256  $file" | sha256sum --check
+          tar -xzf "$file" gitleaks
+          ./gitleaks git --redact --no-banner "$GITHUB_WORKSPACE"
