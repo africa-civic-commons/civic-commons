@@ -2,7 +2,7 @@
 
 ## Project Context
 
-Civic Africa Learn (Africa Civic Commons) is a civic-learning platform. It is user-owned application code. Keep changes focused on the request and follow existing conventions. See `README.md` for setup.
+Africa Civic Commons is a civic-learning platform. It is user-owned application code. Keep changes focused on the request and follow existing conventions. See `README.md` for setup.
 
 ## Layout (pnpm workspaces + Turborepo)
 

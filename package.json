@@ -1,5 +1,5 @@
 {
-  "name": "civic-africa-learn",
+  "name": "africa-civic-commons",
   "private": true,
   "scripts": {
     "dev": "turbo dev --filter=api --filter=web",

@@ -1,6 +1,6 @@
-# Civic Africa Learn
+# Africa Civic Commons
 
-Africa Civic Commons: free civic learning on mineral governance, public finance, and accountability.
+Free civic learning on mineral governance, public finance, and accountability.
 
 A pnpm + Turborepo monorepo (`pnpm-workspace.yaml` holds the shared version catalog, the 7-day release cooldown and the allowed install scripts):
 
@@ -16,9 +16,9 @@ The browser only talks to the web origin: Next rewrites `/api/*` to the Nest API
 Prerequisites: Node 24+, and Postgres. Docker works:
 
 ```bash
-docker run -d --name civic-africa-learn-db --restart unless-stopped \
-  -e POSTGRES_USER=civic -e POSTGRES_PASSWORD=civic -e POSTGRES_DB=civic_africa_learn \
-  -p 127.0.0.1:5434:5432 -v civic-africa-learn-pg:/var/lib/postgresql postgres:18
+docker run -d --name africa-civic-commons-db --restart unless-stopped \
+  -e POSTGRES_USER=civic -e POSTGRES_PASSWORD=civic -e POSTGRES_DB=africa_civic_commons \
+  -p 127.0.0.1:5434:5432 -v africa-civic-commons-pg:/var/lib/postgresql postgres:18
 ```
 
 Then:
@@ -38,8 +38,8 @@ After changing `apps/api/src/db/schema.ts`: `pnpm db:generate`, then `pnpm db:mi
 The API's integration tests (`apps/api/test`) run the compiled controllers against a throwaway database, which they migrate and wipe on every run:
 
 ```bash
-docker exec civic-africa-learn-db createdb -U civic civic_africa_learn_test   # once
-TEST_DATABASE_URL=postgresql://civic:civic@localhost:5434/civic_africa_learn_test pnpm test
+docker exec africa-civic-commons-db createdb -U civic africa_civic_commons_test   # once
+TEST_DATABASE_URL=postgresql://civic:civic@localhost:5434/africa_civic_commons_test pnpm test
 ```
 
 CI runs them against a Postgres service on every push.

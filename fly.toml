@@ -1,5 +1,5 @@
 # UAT API (apps/api). Deploy from the repo root: fly deploy
-app = "civic-africa-learn-api-uat"
+app = "africa-civic-commons-api-uat"
 primary_region = "lhr"
 
 [build]
