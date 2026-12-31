@@ -9,4 +9,5 @@ apps/api/node_modules
 apps/api/dist
 apps/api/storage
 apps/api/.env
+apps/api/scripts/*.local.json
 apps/api/.turbo

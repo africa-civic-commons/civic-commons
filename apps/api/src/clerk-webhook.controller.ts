@@ -9,6 +9,7 @@ import {
   type RawBodyRequest,
 } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
+import { StorageDisk } from '@nestjs/storage';
 import { SkipThrottle } from '@nestjs/throttler';
 import { eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -24,7 +25,10 @@ const log = new Logger('ClerkWebhook');
 @Controller('webhooks/clerk')
 @SkipThrottle()
 export class ClerkWebhookController {
-  constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+  constructor(
+    @InjectDrizzle() private readonly db: NodePgDatabase,
+    private readonly disk: StorageDisk,
+  ) {}
 
   @Post()
   @HttpCode(200)
@@ -50,7 +54,7 @@ export class ClerkWebhookController {
       const email = d.email_addresses.find((e) => e.id === d.primary_email_address_id)?.email_address;
       if (email) await this.db.update(users).set({ email }).where(eq(users.clerk_id, d.id));
     } else if (evt.type === 'user.deleted' && evt.data.id) {
-      await purgeUser(this.db, evt.data.id);
+      await purgeUser(this.db, this.disk, evt.data.id);
       log.log(`Purged data for deleted Clerk user ${evt.data.id}`);
     }
     return { received: true };

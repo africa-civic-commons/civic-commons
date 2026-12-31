@@ -19,6 +19,8 @@ const adminEmails = () =>
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
+/** These people become stewards when they sign in, so the role can't be taken away while they are listed. */
+export const isListedSteward = (email: string) => adminEmails().includes(email.toLowerCase());
 
 // 'admin' is the stored role; the UI calls these people Stewards.
 export const isAdmin = (user: User | null) => user?.role === 'admin';
@@ -30,47 +32,43 @@ export class AuthGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest();
     const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
-    req.user = token ? await this.userFor(token) : null;
+    const clerkId = token && (await this.verify(token));
+    req.user = clerkId ? await this.account(clerkId) : null;
     return true;
   }
 
-  private async userFor(token: string): Promise<User | null> {
-    let clerkId: string;
+  private async verify(token: string): Promise<string | null> {
     try {
       const claims = await verifyToken(token, { secretKey });
       // Browser tokens always name the site they were made for, so check it. Tokens from the mobile app have no
       // azp, and passing authorizedParties to verifyToken would reject them all.
       if (claims.azp && authorizedParties && !authorizedParties.includes(claims.azp)) return null;
-      clerkId = claims.sub;
+      return claims.sub;
     } catch {
       return null;
     }
+  }
+
+  private async account(clerkId: string): Promise<User> {
     const [existing] = await this.db.select().from(users).where(eq(users.clerk_id, clerkId));
     // ADMIN_EMAILS bootstraps stewards, so honour it for accounts that existed before the email was added.
     // Removing an email does not demote anyone: stewards revoke access in the app.
-    if (existing && existing.role !== 'admin' && adminEmails().includes(existing.email.toLowerCase())) {
-      const [promoted] = await this.db
-        .update(users)
-        .set({ role: 'admin' })
-        .where(eq(users.id, existing.id))
-        .returning();
-      return promoted;
-    }
-    if (existing) return existing;
+    if (existing && (isAdmin(existing) || !isListedSteward(existing.email))) return existing;
 
     const cu = await clerk.users.getUser(clerkId);
-    const email = cu.primaryEmailAddress?.emailAddress ?? '';
-    const [created] = await this.db
+    const primary = cu.primaryEmailAddress;
+    const email = primary?.emailAddress ?? '';
+    // Anyone can type a listed address at sign-up, so it only counts once Clerk has verified it.
+    const role = primary?.verification?.status === 'verified' && isListedSteward(email) ? 'admin' : 'user';
+    const [saved] = await this.db
       .insert(users)
-      .values({
-        clerk_id: clerkId,
-        email,
-        full_name: cu.fullName,
-        role: adminEmails().includes(email.toLowerCase()) ? 'admin' : 'user',
+      .values({ clerk_id: clerkId, email, full_name: cu.fullName, role })
+      .onConflictDoUpdate({
+        target: users.clerk_id,
+        set: role === 'admin' ? { role } : { clerk_id: clerkId },
       })
-      .onConflictDoUpdate({ target: users.clerk_id, set: { clerk_id: clerkId } })
       .returning();
-    return created;
+    return saved;
   }
 }
 

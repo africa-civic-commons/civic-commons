@@ -15,6 +15,7 @@ const Env = z.object({
     WEB_ORIGIN: required,
     ADMIN_EMAILS: required,
     CLERK_WEBHOOK_SIGNING_SECRET: required,
+    PROXY_SECRET: required,
     R2_ACCOUNT_ID: required,
     R2_BUCKET: required,
     R2_ACCESS_KEY_ID: required,
