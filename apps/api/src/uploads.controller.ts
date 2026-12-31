@@ -3,11 +3,15 @@ import {
   BadRequestException,
   type CanActivate,
   Controller,
+  Delete,
   type ExecutionContext,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
   Get,
+  HttpCode,
+  NotFoundException,
+  Optional,
   Param,
   Post,
   Req,
@@ -24,6 +28,7 @@ import { eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { isAdmin, SignedIn } from './auth.js';
 import { courses, type User } from './db/schema.js';
+import { UPLOAD_KEY } from './media.js';
 
 const EXT: Record<string, string> = {
   'video/mp4': 'mp4',
@@ -65,6 +70,12 @@ export function mediaDisk() {
   });
 }
 
+// Pages load many files, and the web app's visitors all arrive from its few addresses (see PROXY_SECRET, which /media
+// requests don't carry).
+const MEDIA_LIMIT = { default: { limit: 3000, ttl: 60_000 } };
+// Room for a few video courses. Files a lesson no longer uses still count until a steward deletes them.
+const QUOTA_BYTES = 5 * 1024 ** 3;
+
 /** Only stewards, full-access learners and course authors may upload; checked before the file is streamed to storage. */
 @Injectable()
 class CanUpload implements CanActivate {
@@ -81,7 +92,10 @@ class CanUpload implements CanActivate {
 
 @Controller('uploads')
 export class UploadsController {
-  constructor(private readonly disk: StorageDisk) {}
+  constructor(
+    private readonly disk: StorageDisk,
+    @Optional() private readonly quota = QUOTA_BYTES,
+  ) {}
 
   @Post()
   @UseGuards(CanUpload)
@@ -93,24 +107,47 @@ export class UploadsController {
         detectContentType: detectMedia,
         // The uploader's id prefixes the key so stray files can be traced and cleaned up.
         key: (file, req) => `${req.user.id}-${randomUUID()}.${EXT[file.contentType!]}`,
-        cacheControl: 'public, max-age=31536000, immutable',
+        // A day, not a year: a file a steward deletes should stop being served soon after.
+        cacheControl: 'public, max-age=86400',
       }),
       limits: { fileSize: 500 * 1024 * 1024, files: 1 },
     }),
   )
-  upload(@SignedIn() _user: User, @UploadedFile() file: StoredUpload | undefined) {
+  async upload(@SignedIn() user: User, @UploadedFile() file: StoredUpload | undefined) {
     if (!file) throw new BadRequestException('Attach the file as the "file" field');
+    // Counted after the upload, so several at once can't each slip under the limit.
+    if (!isAdmin(user) && (await this.stored(user)) > this.quota) {
+      await this.disk.delete(file.key);
+      throw new ForbiddenException('You have used all your upload space. Ask a steward to remove old files.');
+    }
     return { file_url: this.disk.url(file.key) };
+  }
+
+  private async stored(user: User) {
+    let bytes = 0;
+    for await (const f of this.disk.listAll({ prefix: `${user.id}-` })) bytes += f.size;
+    return bytes;
+  }
+
+  /** Takes down one uploaded file. Site images under media/ aren't uploads, so they can't be deleted here. */
+  @Delete(':key')
+  @HttpCode(204)
+  async remove(@SignedIn() user: User, @Param('key') key: string) {
+    if (!isAdmin(user)) throw new ForbiddenException('Stewards only');
+    if (key.match(UPLOAD_KEY)?.[0] !== key) throw new NotFoundException();
+    await this.disk.delete(key);
   }
 
   // Site images and video (logos, hero, course photos), stored under media/ in the bucket.
   @Get('media/*path')
+  @Throttle(MEDIA_LIMIT)
   serveMedia(@Param('path') path: string | string[], @Req() req, @Res({ passthrough: true }) res) {
     const key = `media/${[path].flat().join('/')}`;
     return serveFile(this.disk, key, { req, res, disposition: 'inline' });
   }
 
   @Get(':key')
+  @Throttle(MEDIA_LIMIT)
   serve(@Param('key') key: string, @Req() req, @Res({ passthrough: true }) res) {
     return serveFile(this.disk, key, { req, res, disposition: 'inline' });
   }

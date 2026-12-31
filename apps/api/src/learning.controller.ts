@@ -14,25 +14,17 @@ import {
   NotFoundException,
   Param,
   Post,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { Throttle } from '@nestjs/throttler';
-import { and, asc, count, desc, eq, getTableColumns, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { isAdmin, SignedIn } from './auth.js';
 import { courseRead, redactBreakdown } from './entities.controller.js';
 import { gradeOpenAnswers, type OpenResult } from './grade.js';
 import * as s from './db/schema.js';
 import type { User } from './db/schema.js';
-
-type Question = {
-  type?: 'multiple_choice' | 'open_ended';
-  question: string;
-  options?: string[];
-  correct_index?: number;
-  answer?: string;
-  explanation?: string;
-};
 
 const QUESTIONS_PER_ATTEMPT = 5;
 const RETAKE_COOLDOWN_MS = 10 * 60 * 1000;
@@ -117,7 +109,7 @@ export class LearningController {
     }
     await this.assertCooledDown(courseId, user);
     const quiz = await this.quiz(courseId);
-    const pool = quiz.questions as Question[];
+    const pool = quiz.questions;
     if (!pool.length) throw new NotFoundException('This course has no quiz yet');
 
     const order = pool.map((_, i) => i);
@@ -126,20 +118,32 @@ export class LearningController {
       [order[i], order[j]] = [order[j], order[i]];
     }
     const question_indexes = order.slice(0, QUESTIONS_PER_ATTEMPT);
-    const [attempt] = await this.db
-      .insert(s.quizAttempts)
-      .values({ course_id: courseId, quiz_id: quiz.id, question_indexes, created_by_id: user.id })
-      .returning();
+    // One open attempt at a time: starting again returns it, with the same questions, unless the quiz has changed.
+    const a = s.quizAttempts;
+    const open = and(eq(a.course_id, courseId), eq(a.created_by_id, user.id), isNull(a.submitted_date));
+    await this.db.delete(a).where(and(open, lt(a.created_date, quiz.updated_date)));
+    await this.db
+      .insert(a)
+      .values({
+        course_id: courseId,
+        quiz_id: quiz.id,
+        question_indexes,
+        questions: question_indexes.map((i) => pool[i]),
+        created_by_id: user.id,
+      })
+      .onConflictDoNothing();
+    const [attempt] = await this.db.select().from(a).where(open);
+    if (!attempt) throw new ConflictException('The quiz just changed. Please start again.');
 
     return {
       id: attempt.id,
       title: quiz.title,
       pass_mark: course.pass_mark,
       pool_size: pool.length,
-      questions: question_indexes.map((i) => ({
-        type: pool[i].type ?? 'multiple_choice',
-        question: pool[i].question,
-        options: pool[i].type === 'open_ended' ? undefined : (pool[i].options ?? []),
+      questions: attempt.questions.map((q) => ({
+        type: q.type ?? 'multiple_choice',
+        question: q.question,
+        options: q.type === 'open_ended' ? undefined : (q.options ?? []),
       })),
     };
   }
@@ -156,9 +160,9 @@ export class LearningController {
     if (attempt.submitted_date) throw new ConflictException('This attempt was already submitted');
 
     const course = await this.course(attempt.course_id, user);
-    const quiz = await this.quiz(attempt.course_id);
-    const pool = quiz.questions as Question[];
-    const questions = attempt.question_indexes.map((i) => pool[i]).filter(Boolean);
+    await this.assertCooledDown(attempt.course_id, user);
+    const [quiz] = await this.db.select().from(s.quizzes).where(eq(s.quizzes.course_id, attempt.course_id));
+    const { questions } = attempt;
     const answers = Array.isArray(raw) ? raw : [];
 
     const open = questions.flatMap((q, i) =>
@@ -245,7 +249,7 @@ export class LearningController {
       total,
       passed,
       pass_mark: course.pass_mark,
-      pool_size: pool.length,
+      pool_size: quiz?.questions.length ?? questions.length,
       certificate_id,
       breakdown: redactBreakdown(breakdown, passed),
     };
@@ -267,6 +271,15 @@ export class LearningController {
 
     const r = s.courseRatings;
     return this.db.transaction(async (tx) => {
+      // The account, then the course: purgeUser locks them in the same order. Holding the account means the rating
+      // can't outlive it, and holding the course means each total counts the ratings saved before it.
+      const [me] = await tx
+        .select({ id: s.users.id })
+        .from(s.users)
+        .where(eq(s.users.id, user.id))
+        .for('key share');
+      if (!me) throw new UnauthorizedException('Sign in required');
+      await tx.select({ id: s.courses.id }).from(s.courses).where(eq(s.courses.id, courseId)).for('update');
       const [saved] = await tx
         .insert(r)
         .values({

@@ -91,7 +91,7 @@ export default function LessonEditor({ lesson, index, onChange, onRemove }) {
         </Button>
       </div>
       {media("video_url", "Video link (YouTube, Vimeo) or upload a file", "video/*")}
-      {media("audio_url", "Audio version (MP3, M4A or OGG) for low bandwidth, optional", "audio/*")}
+      {media("audio_url", "Upload an audio version (MP3, M4A or OGG) for low bandwidth, optional", "audio/*")}
       {tracks.map((t, i) => (
         <div key={i} className="space-y-2 rounded-xs border bg-muted/50 p-3">
           <div className="flex items-center gap-2">
@@ -112,7 +112,7 @@ export default function LessonEditor({ lesson, index, onChange, onRemove }) {
               <Trash2 className="size-4" />
             </Button>
           </div>
-          {media(`track-${i}`, "Recording (MP3, M4A or OGG) or link", "audio/*", t.url, (url) =>
+          {media(`track-${i}`, "Upload the recording (MP3, M4A or OGG)", "audio/*", t.url, (url) =>
             setTrack(i, { url }),
           )}
           <Input

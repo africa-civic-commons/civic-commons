@@ -11,7 +11,8 @@ Africa Civic Commons is a civic-learning platform. It is user-owned application 
   - `src/db/schema.ts`: Drizzle schema. Columns are snake_case to match the frontend.
   - `src/auth.ts`: global guard that maps the Clerk Bearer token to a `users` row. Use `@CurrentUser()` (nullable) or `@SignedIn()` (401 otherwise).
   - `src/entities.controller.ts`: generic CRUD plus the **per-entity access rules** (`RULES`). Change access here.
-  - `src/uploads.controller.ts`: media disk (local or R2) and the upload and serve routes.
+  - `src/uploads.controller.ts`: media disk (local or R2) and the upload and serve routes. `src/media.ts` decides which media links are allowed and which files are unused.
+  - `src/throttle.ts`: rate limits and who they count against (`clientIp`). `apps/web/src/proxy.js` sends the visitor's address with `PROXY_SECRET`.
   - `src/learning.controller.ts`: enrolling, completing lessons, quiz attempts (server picks questions, grades, issues certificates) and public certificate verification. Progress, scores and certificates are written only here; the generic entity API treats them as read-only. `src/grade.ts` is the Claude grader it calls.
 
 ## Working Notes

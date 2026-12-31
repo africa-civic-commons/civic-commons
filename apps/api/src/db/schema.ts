@@ -1,16 +1,21 @@
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   boolean,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import type { Question } from '../quiz.js';
 
 const base = {
   id: text()
@@ -65,6 +70,8 @@ export const courses = pgTable('courses', {
   // Kept in sync by LearningController.rate so lists can show ratings without a join.
   rating_total: integer().notNull().default(0),
   rating_count: integer().notNull().default(0),
+  // Goes up with every change to the course or its content, so a steward publishes exactly what they reviewed.
+  revision: integer().notNull().default(0),
 });
 
 export const modules = pgTable(
@@ -76,7 +83,8 @@ export const modules = pgTable(
     description: text(),
     order: integer(),
   },
-  (t) => [index().on(t.course_id)],
+  // The unique pair is what lessons point at, so a lesson can't sit in another course's module.
+  (t) => [index().on(t.course_id), unique().on(t.id, t.course_id)],
 );
 
 export type AudioTrack = { language: string; url: string; title?: string };
@@ -86,9 +94,7 @@ export const lessons = pgTable(
   {
     ...owned,
     course_id: courseId(),
-    module_id: text()
-      .notNull()
-      .references(() => modules.id, { onDelete: 'cascade' }),
+    module_id: text().notNull(),
     title: text().notNull(),
     order: integer(),
     video_url: text(),
@@ -102,7 +108,12 @@ export const lessons = pgTable(
     content: text(),
     duration_minutes: integer().notNull().default(8),
   },
-  (t) => [index().on(t.course_id)],
+  (t) => [
+    index().on(t.course_id),
+    foreignKey({ columns: [t.module_id, t.course_id], foreignColumns: [modules.id, modules.course_id] })
+      .onDelete('cascade')
+      .onUpdate('cascade'),
+  ],
 );
 
 export const quizzes = pgTable(
@@ -111,9 +122,9 @@ export const quizzes = pgTable(
     ...owned,
     course_id: courseId(),
     title: text(),
-    questions: jsonb().notNull().default([]),
+    questions: jsonb().$type<Question[]>().notNull().default([]),
   },
-  (t) => [index().on(t.course_id)],
+  (t) => [unique().on(t.course_id)],
 );
 
 export const quizAttempts = pgTable(
@@ -123,6 +134,8 @@ export const quizAttempts = pgTable(
     course_id: courseId(),
     quiz_id: text(),
     question_indexes: integer().array().notNull().default([]),
+    // The drawn questions as they were shown, answers included: grading must not follow later quiz edits.
+    questions: jsonb().$type<Question[]>().notNull().default([]),
     breakdown: jsonb(),
     submitted_date: timestamp({ withTimezone: true }),
     score: integer(),
@@ -130,7 +143,13 @@ export const quizAttempts = pgTable(
     total: integer(),
     passed: boolean(),
   },
-  (t) => [index().on(t.created_by_id)],
+  (t) => [
+    index().on(t.created_by_id),
+    // One open attempt per learner and course, so nobody can collect attempts to get around the cooldown.
+    uniqueIndex()
+      .on(t.created_by_id, t.course_id)
+      .where(sql`${t.submitted_date} is null`),
+  ],
 );
 
 export const enrollments = pgTable(
@@ -141,10 +160,20 @@ export const enrollments = pgTable(
     status: text().notNull().default('active'),
     completed_lesson_ids: text().array().notNull().default([]),
     last_lesson_id: text(),
-    // Set by a moderator to keep a learner out of the course discussion without unenrolling them.
-    discussion_blocked: boolean().notNull().default(false),
   },
   (t) => [unique().on(t.created_by_id, t.course_id)],
+);
+
+/** Learners a moderator keeps out of a course discussion. Apart from enrollments, so enrolling again doesn't lift it. */
+export const discussionBlocks = pgTable(
+  'discussion_blocks',
+  {
+    user_id: text()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    course_id: courseId(),
+  },
+  (t) => [primaryKey({ columns: [t.user_id, t.course_id] })],
 );
 
 export const certificates = pgTable(
@@ -164,7 +193,8 @@ export const certificates = pgTable(
 export const courseRatings = pgTable(
   'course_ratings',
   {
-    ...owned,
+    ...base,
+    created_by_id: text().references(() => users.id, { onDelete: 'cascade' }),
     course_id: courseId(),
     rating: integer().notNull(),
     review: text(),
@@ -197,6 +227,8 @@ export const postReports = pgTable(
       .notNull()
       .references(() => discussionPosts.id, { onDelete: 'cascade' }),
     reason: text(),
+    // The post as it read when it was reported; its author may edit it afterwards.
+    reported_body: text(),
     resolved: boolean().notNull().default(false),
   },
   (t) => [unique().on(t.created_by_id, t.post_id), index().on(t.course_id)],
@@ -212,3 +244,14 @@ export const contactMessages = pgTable('contact_messages', {
   role: text().notNull(),
   message: text().notNull(),
 });
+
+/** Counters for the hourly request limits (see throttle.ts), so they survive restarts and cover every machine. */
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: text().primaryKey(),
+    hits: integer().notNull(),
+    expires_date: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index().on(t.expires_date)],
+);

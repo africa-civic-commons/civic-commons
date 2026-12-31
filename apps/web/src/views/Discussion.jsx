@@ -2,13 +2,13 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { useAuth } from "@/lib/AuthContext";
 import { cn, timeAgo } from "@/lib/utils";
 import { initials } from "@/components/app/AppLayout";
-import { EmptyState, Notice, Page, PageTitle } from "@/components/app/kit";
+import { EmptyState, Notice, Page, Pager, PageTitle } from "@/components/app/kit";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,7 @@ import {
   Users,
 } from "@/components/icons";
 
-function Composer({ courseId, parentId, placeholder, autoFocus, onDone }) {
+function Composer({ courseId, parentId, placeholder, autoFocus, onDone, onPosted }) {
   const qc = useQueryClient();
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,6 +47,7 @@ function Composer({ courseId, parentId, placeholder, autoFocus, onDone }) {
       setBody("");
       qc.invalidateQueries({ queryKey: ["discussion", courseId] });
       onDone?.();
+      onPosted?.();
     } catch (err) {
       toast.error(err.message || "Couldn't post that");
     } finally {
@@ -213,15 +214,17 @@ function Post({ post, courseId, moderator, mine, onReply, onReport, onDelete }) 
   const setHidden = async (hidden) => {
     setBusy(true);
     try {
-      await api.discussion.setHidden(post.id, hidden);
-      qc.invalidateQueries({ queryKey: ["discussion", courseId] });
-      qc.invalidateQueries({ queryKey: ["openReports"] });
+      await api.discussion.setHidden(post.id, hidden, post);
     } catch (e) {
       toast.error(e.message || "Couldn't update the post");
     } finally {
       setBusy(false);
+      // After an error too: the usual one is that the author edited the post in the meantime.
+      qc.invalidateQueries({ queryKey: ["discussion", courseId] });
+      qc.invalidateQueries({ queryKey: ["openReports"] });
     }
   };
+  const reports = post.report_ids.length;
   const action = "text-muted-foreground";
   return (
     <article className="flex gap-3">
@@ -242,9 +245,9 @@ function Post({ post, courseId, moderator, mine, onReply, onReport, onDelete }) 
               <EyeOff /> Hidden
             </Badge>
           )}
-          {post.open_reports > 0 && (
+          {reports > 0 && (
             <Badge variant="destructive">
-              <Flag /> {post.open_reports} {post.open_reports === 1 ? "report" : "reports"}
+              <Flag /> {reports} {reports === 1 ? "report" : "reports"}
             </Badge>
           )}
         </div>
@@ -292,12 +295,12 @@ function Post({ post, courseId, moderator, mine, onReply, onReport, onDelete }) 
               <Trash2 /> Delete
             </Button>
           )}
-          {moderator && post.open_reports > 0 && !post.hidden && (
+          {moderator && reports > 0 && (
             <Button
               variant="ghost"
               size="xs"
               className={action}
-              onClick={() => setHidden(false)}
+              onClick={() => setHidden(post.hidden)}
               disabled={busy}
             >
               Dismiss reports
@@ -315,14 +318,16 @@ export default function Discussion() {
   const [replyTo, setReplyTo] = useState(null);
   const [reporting, setReporting] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [page, setPage] = useState(0);
 
   const { data: course } = useQuery({
     queryKey: ["course", id],
     queryFn: () => api.entities.Course.get(id),
   });
   const { data, isLoading, error } = useQuery({
-    queryKey: ["discussion", id],
-    queryFn: () => api.discussion.list(id),
+    queryKey: ["discussion", id, page],
+    queryFn: () => api.discussion.list(id, { page }),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 
@@ -351,9 +356,9 @@ export default function Discussion() {
 
   const posts = data?.posts || [];
   const moderator = !!data?.moderator;
-  const threads = posts.filter((p) => !p.parent_id).reverse();
+  const threads = posts.filter((p) => !p.parent_id);
   const replies = (p) => posts.filter((r) => r.parent_id === p.id);
-  const reports = posts.reduce((n, p) => n + (p.open_reports || 0), 0);
+  const reports = data?.open_reports ?? 0;
 
   return (
     <Page
@@ -383,7 +388,7 @@ export default function Discussion() {
           }
         />
 
-        {data && <Composer courseId={id} placeholder="Start a conversation" />}
+        {data && <Composer courseId={id} placeholder="Start a conversation" onPosted={() => setPage(0)} />}
 
         {isLoading ? (
           <div className="space-y-6">
@@ -434,6 +439,7 @@ export default function Discussion() {
             ))}
           </div>
         )}
+        <Pager page={page} size={20} total={data?.total} onPage={setPage} />
       </div>
       <ReportDialog post={reporting} onOpenChange={(open) => !open && setReporting(null)} />
       <DeleteDialog post={deleting} courseId={id} onOpenChange={(open) => !open && setDeleting(null)} />

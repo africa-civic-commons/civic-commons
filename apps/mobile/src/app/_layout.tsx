@@ -3,7 +3,7 @@ import { tokenCache } from '@clerk/expo/token-cache';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Header } from '@/header';
@@ -16,7 +16,23 @@ import { Toaster } from '@/toaster';
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
 if (!publishableKey) throw new Error('Set EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY in apps/mobile/.env');
 
-const queryClient = new QueryClient();
+const newQueryClient = () => new QueryClient();
+
+/** Gives whoever signs in next an empty cache, so they never see the previous account's courses or profile. */
+function AccountCache({ children }: { children: ReactNode }) {
+  const { userId } = useAuth();
+  const [session, setSession] = useState(() => ({ n: 0, userId, client: newQueryClient() }));
+  if (userId !== session.userId)
+    setSession(
+      session.userId ? { n: session.n + 1, userId, client: newQueryClient() } : { ...session, userId },
+    );
+  // The key makes every open query switch to the new client.
+  return (
+    <QueryClientProvider key={session.n} client={session.client}>
+      {children}
+    </QueryClientProvider>
+  );
+}
 
 function RootNavigator() {
   const c = useColors();
@@ -70,7 +86,7 @@ export default function RootLayout() {
   const navigationTheme = useNavigationTheme();
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-      <QueryClientProvider client={queryClient}>
+      <AccountCache>
         <ThemeProvider value={navigationTheme}>
           <GestureHandlerRootView>
             <RootNavigator />
@@ -78,7 +94,7 @@ export default function RootLayout() {
             <Toaster />
           </GestureHandlerRootView>
         </ThemeProvider>
-      </QueryClientProvider>
+      </AccountCache>
     </ClerkProvider>
   );
 }

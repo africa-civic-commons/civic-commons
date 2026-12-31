@@ -105,7 +105,7 @@ export const privacy: Section[] = [
   ],
   [
     'Retention',
-    'We keep account and learning records while your account is active. If you ask us to delete your account we remove your personal information, except where we must keep it to meet legal obligations. Messages sent through the contact form are deleted after 12 months. Fellowship applications that are declined are deleted 12 months after the decision.',
+    'We keep account and learning records while your account is active. If you ask us to delete your account we remove your personal information, except where we must keep it to meet legal obligations. Courses you published, and the files in them, stay available to learners without your account. Messages sent through the contact form are deleted after 12 months. Fellowship applications that are declined are deleted 12 months after the decision.',
   ],
   [
     'Your rights',
