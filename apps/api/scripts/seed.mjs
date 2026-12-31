@@ -38,6 +38,8 @@ const COURSES = [
           },
           {
             title: 'The Minerals and Mining Act, 2006 (Act 703)',
+            video_url: 'https://www.youtube.com/watch?v=SiC2pXtbidg',
+            minutes: 42,
             content:
               '## The main mining law\n\nAct 703 sets out how mineral rights are granted, renewed and cancelled. The **Minerals Commission** advises the Minister and monitors the sector.\n\nKey rights under the Act:\n\n- **Reconnaissance licence**: an early search over a wide area.\n- **Prospecting licence**: detailed exploration to prove a deposit.\n- **Mining lease**: the right to extract and sell minerals.\n- **Small-scale mining licence**: reserved for Ghanaians, for smaller areas.',
           },
@@ -115,6 +117,7 @@ const COURSES = [
           },
           {
             title: 'The Mineral Development Fund',
+            video_url: 'https://www.youtube.com/watch?v=hL388wSq9vI',
             content:
               '## Act 912\n\nThe **Minerals Development Fund Act, 2016 (Act 912)** sets aside a share of mineral royalties for mining areas. Part goes to District Assemblies, traditional authorities and stools in mining communities, and part supports local development projects.\n\nAsk your District Assembly what it received and what it was spent on.',
           },
@@ -197,6 +200,7 @@ const COURSES = [
           },
           {
             title: 'Revenue: where the money comes from',
+            video_url: 'https://www.youtube.com/watch?v=yHrofjmJMIs',
             content:
               '## Main sources\n\n- Taxes (income tax, VAT, import duties)\n- Oil and mineral revenues\n- Grants and loans\n\nWatch the gap between revenue and spending: that is the **deficit**, usually covered by borrowing.',
           },
@@ -268,6 +272,7 @@ const COURSES = [
         lessons: [
           {
             title: 'A constitutional share of revenue',
+            video_url: 'https://www.youtube.com/watch?v=1Gc-X0c5YY0',
             content:
               '## Article 252\n\nThe Constitution requires Parliament to allocate **not less than five percent** of total national revenue to the **District Assemblies Common Fund**. It is shared among assemblies using a formula Parliament approves each year.',
           },
@@ -339,6 +344,8 @@ const COURSES = [
           },
           {
             title: 'Who is in the Assembly',
+            video_url: 'https://www.youtube.com/watch?v=yg9ag39rls8',
+            minutes: 27,
             content:
               '## Members\n\n- **Assembly Members** elected by each electoral area.\n- Members appointed by the President in consultation with traditional authorities and interest groups.\n- The **District Chief Executive** (DCE).\n- The Member(s) of Parliament for the area, without voting rights.\n\nThe **Presiding Member** chairs Assembly meetings.',
           },
@@ -467,6 +474,8 @@ const COURSES = [
         lessons: [
           {
             title: 'Why EIAs exist',
+            video_url: 'https://www.youtube.com/watch?v=Kc_cbmVaZ40',
+            minutes: 13,
             content:
               '## Look before you dig\n\nUnder the **Environmental Assessment Regulations, 1999 (LI 1652)**, many projects, including mines, need **EPA** approval before they start. Large ones must produce an **Environmental Impact Statement** (EIS) that predicts effects on water, land, air and people.',
           },
@@ -610,7 +619,7 @@ try {
       const moduleId = randomUUID();
       lessons.push(['module', moduleId, m.title, mi + 1]);
       for (const l of m.lessons) {
-        const duration = 8 + ((order * 3) % 7);
+        const duration = Math.max(l.minutes ?? 0, 8 + ((order * 3) % 7));
         minutes += duration;
         lessons.push(['lesson', randomUUID(), l, moduleId, order++, duration]);
       }
@@ -632,9 +641,9 @@ try {
       } else {
         const [, id, l, moduleId, ord, duration] = row;
         await client.query(
-          `insert into lessons (id, course_id, module_id, title, "order", content, duration_minutes)
-           values ($1, $2, $3, $4, $5, $6, $7)`,
-          [id, courseId, moduleId, l.title, ord, l.content, duration],
+          `insert into lessons (id, course_id, module_id, title, "order", content, duration_minutes, video_url)
+           values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [id, courseId, moduleId, l.title, ord, l.content, duration, l.video_url ?? null],
         );
       }
     }
