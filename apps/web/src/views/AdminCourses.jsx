@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { useAuth } from "@/lib/AuthContext";
@@ -15,6 +15,7 @@ import {
   EmptyState,
   FilterChip,
   Page,
+  Pager,
   PageTitle,
   PillarTag,
   SearchField,
@@ -113,10 +114,13 @@ export default function AdminCourses() {
   const [deleting, setDeleting] = useState(null);
 
   const isAdmin = user?.role === "admin";
-  const { data: courses = [], isLoading } = useQuery({
-    queryKey: ["adminCourses"],
+  const [page, setPage] = useState(0);
+  const needle = q.trim();
+  const { data, isLoading } = useQuery({
+    queryKey: ["adminCourses", needle, filter, page],
+    placeholderData: keepPreviousData,
     enabled: isAdmin,
-    queryFn: api.adminCourses.list,
+    queryFn: () => api.adminCourses.list({ q: needle, status: filter === "all" ? "" : filter, page }),
   });
 
   const crumbs = [{ label: "Steward" }, { label: "Courses" }];
@@ -135,22 +139,18 @@ export default function AdminCourses() {
 
   const setStatus = async (c, status) => {
     try {
-      await api.entities.Course.update(c.id, { status });
+      await api.entities.Course.update(c.id, { status, revision: c.revision });
       toast.success(status === "published" ? "Course published" : "Moved to drafts");
       refresh();
     } catch (e) {
       toast.error(e.message || "Couldn't change the status");
+      if (e.status === 409) refresh();
     }
   };
 
-  const count = (s) => courses.filter((c) => c.status === s).length;
-  const needle = q.trim().toLowerCase();
-  const shown = courses.filter(
-    (c) =>
-      (filter === "all" || c.status === filter) &&
-      (!needle || `${c.title} ${c.code || ""} ${c.created_by || ""}`.toLowerCase().includes(needle)),
-  );
-  const learners = courses.reduce((n, c) => n + c.learner_count, 0);
+  const { items: shown = [], total = 0, counts = {}, enrollments = 0 } = data ?? {};
+  const count = (s) => counts[s] ?? 0;
+  const everyCourse = Object.values(counts).reduce((a, b) => a + b, 0);
 
   return (
     <Page
@@ -171,10 +171,10 @@ export default function AdminCourses() {
 
         <Stats
           items={[
-            ["Courses", isLoading ? "–" : courses.length],
+            ["Courses", isLoading ? "–" : everyCourse],
             ["Published", isLoading ? "–" : count("published")],
             ["Awaiting review", isLoading ? "–" : count("pending_review")],
-            ["Enrolments", isLoading ? "–" : learners.toLocaleString()],
+            ["Enrolments", isLoading ? "–" : enrollments.toLocaleString()],
           ]}
         />
 
@@ -186,17 +186,28 @@ export default function AdminCourses() {
                 role="tab"
                 aria-selected={filter === k}
                 on={filter === k}
-                count={k === "all" ? courses.length : count(k)}
-                onClick={() => setFilter(k)}
+                count={k === "all" ? everyCourse : count(k)}
+                onClick={() => {
+                  setFilter(k);
+                  setPage(0);
+                }}
               >
                 {label}
               </FilterChip>
             ))}
           </div>
-          <SearchField value={q} onChange={setQ} placeholder="Title, code or author" label="Search courses" />
+          <SearchField
+            value={q}
+            onChange={(v) => {
+              setQ(v);
+              setPage(0);
+            }}
+            placeholder="Title, code or author"
+            label="Search courses"
+          />
         </Toolbar>
 
-        {!isLoading && courses.length === 0 ? (
+        {!isLoading && everyCourse === 0 ? (
           <EmptyState
             title="No courses yet"
             action={
@@ -342,6 +353,7 @@ export default function AdminCourses() {
             </Table>
           </div>
         )}
+        <Pager page={page} total={total} onPage={setPage} />
       </div>
 
       <DeleteCourseDialog

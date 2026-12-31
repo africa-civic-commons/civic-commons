@@ -1,82 +1,20 @@
 // Integration tests for the rules that protect certificates and course access.
-// Runs the compiled controllers against a throwaway Postgres: TEST_DATABASE_URL (never DATABASE_URL).
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, describe, test } from 'node:test';
+import { describe, test } from 'node:test';
 import { sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import * as s from '../dist/db/schema.js';
 import { DELETED_POST, purgeUser } from '../dist/account.js';
-import { AdminCoursesController } from '../dist/admin-courses.controller.js';
-import { EntitiesController } from '../dist/entities.controller.js';
-import { LearningController } from '../dist/learning.controller.js';
-
-const url = process.env.TEST_DATABASE_URL;
-if (!url || url === process.env.DATABASE_URL) {
-  throw new Error('Set TEST_DATABASE_URL to a throwaway database (it is wiped on every run).');
-}
-const db = drizzle(url);
-const entities = new EntitiesController(db);
-const learning = new LearningController(db);
-const adminCourses = new AdminCoursesController(db);
-
-const rejects = (promise, status) => assert.rejects(promise, (err) => err.getStatus?.() === status);
-
-let n = 0;
-async function makeUser(fields = {}) {
-  n += 1;
-  const [user] = await db
-    .insert(s.users)
-    .values({ clerk_id: `test_${n}`, email: `u${n}@example.com`, full_name: `User ${n}`, ...fields })
-    .returning();
-  return user;
-}
-
-/** A course with one lesson and a two-question multiple-choice quiz (no AI grading needed). */
-async function makeCourse(owner, fields = {}) {
-  const [course] = await db
-    .insert(s.courses)
-    .values({
-      title: 'Budgets 101',
-      pillar: 'public_finance',
-      created_by_id: owner.id,
-      pass_mark: 50,
-      ...fields,
-    })
-    .returning();
-  const [mod] = await db
-    .insert(s.modules)
-    .values({ course_id: course.id, title: 'M1', order: 1, created_by_id: owner.id })
-    .returning();
-  const [lesson] = await db
-    .insert(s.lessons)
-    .values({ course_id: course.id, module_id: mod.id, title: 'L1', order: 1, created_by_id: owner.id })
-    .returning();
-  const questions = [0, 1].map((i) => ({
-    type: 'multiple_choice',
-    question: `Q${i}`,
-    options: ['right', 'wrong'],
-    correct_index: 0,
-    explanation: 'because',
-  }));
-  await db.insert(s.quizzes).values({ course_id: course.id, questions, created_by_id: owner.id });
-  return { course, lesson };
-}
-
-async function finishLessons(user, courseId, lessonId) {
-  await learning.enroll(user, courseId);
-  await learning.completeLesson(user, lessonId);
-}
-
-before(async () => {
-  await migrate(db, { migrationsFolder: new URL('../drizzle', import.meta.url).pathname });
-});
-beforeEach(async () => {
-  await db.execute(
-    sql`truncate users, courses, modules, lessons, quizzes, quiz_attempts, enrollments, certificates, course_ratings, discussion_posts, post_reports, contact_messages cascade`,
-  );
-});
-after(() => db.$client.end());
+import {
+  adminCourses,
+  db,
+  disk,
+  entities,
+  finishLessons,
+  learning,
+  makeCourse,
+  makeUser,
+  rejects,
+  s,
+} from './helpers.mjs';
 
 describe('course visibility', () => {
   test('anonymous visitors see published courses only', async () => {
@@ -305,8 +243,8 @@ describe('account deletion', () => {
       .insert(s.discussionPosts)
       .values({ course_id: course.id, parent_id: post.id, body: 'reply', created_by_id: other.id });
 
-    await purgeUser(db, author.clerk_id);
-    await purgeUser(db, author.clerk_id); // the webhook may repeat it
+    await purgeUser(db, disk, author.clerk_id);
+    await purgeUser(db, disk, author.clerk_id); // the webhook may repeat it
 
     const [kept] = await db.select().from(s.courses);
     assert.equal(kept.created_by_id, null);

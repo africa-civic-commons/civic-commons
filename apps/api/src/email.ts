@@ -10,15 +10,20 @@ export const teamInbox = () =>
     .filter(Boolean);
 
 /**
- * Sends a plain-text email through Resend. Never throws: callers fire and forget, so a slow or
+ * Sends a plain-text email through Resend, and says whether it was accepted. Never throws: callers fire and forget, so a slow or
  * unconfigured provider can't fail the request that triggered it. Skipped (with a warning) when not configured.
  */
-export async function sendEmail(m: { to: string[]; subject: string; text: string; replyTo?: string }) {
+export async function sendEmail(m: {
+  to: string[];
+  subject: string;
+  text: string;
+  replyTo?: string;
+}): Promise<boolean> {
   const env = process.env;
   const to = [...new Set(m.to.filter(Boolean))];
   if (!env.RESEND_API_KEY || !to.length) {
     log.warn(`RESEND_API_KEY or recipients not set; "${m.subject}" not sent`);
-    return;
+    return false;
   }
   try {
     const res = await fetch('https://api.resend.com/emails', {
@@ -33,8 +38,10 @@ export async function sendEmail(m: { to: string[]; subject: string; text: string
       }),
     });
     if (!res.ok) log.error(`Resend failed (${res.status}): ${await res.text()}`);
+    return res.ok;
   } catch (err) {
     log.error(err);
+    return false;
   }
 }
 

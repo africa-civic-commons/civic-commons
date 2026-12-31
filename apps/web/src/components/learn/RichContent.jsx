@@ -1,5 +1,11 @@
 import React from "react";
 import ReactMarkdown from "react-markdown";
+import { isSiteImage } from "@/lib/site-media";
+
+const COMPONENTS = {
+  img: ({ src, alt }) => (isSiteImage(src) ? <img src={src} alt={alt ?? ""} loading="lazy" /> : alt),
+};
+const INLINE = { ...COMPONENTS, p: ({ children }) => <>{children}</> };
 
 function parseRow(line) {
   return line
@@ -40,16 +46,16 @@ function splitBlocks(md) {
   return blocks;
 }
 
-const Inline = ({ text }) => (
-  <ReactMarkdown components={{ p: ({ children }) => <>{children}</> }}>{text}</ReactMarkdown>
-);
+const Inline = ({ text }) => <ReactMarkdown components={INLINE}>{text}</ReactMarkdown>;
 
 export default function RichContent({ markdown }) {
   return (
     <div className="prose-lesson">
       {splitBlocks(markdown).map((b, i) =>
         b.type === "md" ? (
-          <ReactMarkdown key={i}>{b.text}</ReactMarkdown>
+          <ReactMarkdown key={i} components={COMPONENTS}>
+            {b.text}
+          </ReactMarkdown>
         ) : (
           <table key={i}>
             <thead>

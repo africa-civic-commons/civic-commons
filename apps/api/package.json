@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
     "dev": "nest start --watch",
-    "test": "nest build && node --test test/*.test.mjs"
+    "test": "nest build && node --test --test-concurrency=1 test/*.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

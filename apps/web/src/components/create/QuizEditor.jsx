@@ -15,6 +15,28 @@ export const blankQuestion = () => ({
   explanation: "",
 });
 
+// Older questions may lack an options list.
+export const optionsOf = (q) => (Array.isArray(q.options) ? q.options : blankQuestion().options);
+
+const isAnswerable = (q) =>
+  q.type === "open_ended"
+    ? !!q.answer?.trim()
+    : optionsOf(q).filter((o) => o?.trim()).length >= 2 && !!optionsOf(q)[q.correct_index]?.trim();
+
+/** The questions to save, or an error that names the first unfinished one. Rows without a question are skipped. */
+export function finishedQuestions(questions) {
+  const bad = questions.findIndex((q) => q.question.trim() && !isAnswerable(q));
+  if (bad >= 0)
+    throw new Error(
+      `Question ${bad + 1} needs ${
+        questions[bad].type === "open_ended"
+          ? "a model answer."
+          : "at least two options, with a filled-in one marked correct."
+      }`,
+    );
+  return questions.filter((q) => q.question.trim());
+}
+
 export default function QuizEditor({ questions, onChange }) {
   const set = (i, q) => onChange(questions.map((x, xi) => (xi === i ? q : x)));
 
@@ -75,13 +97,16 @@ export default function QuizEditor({ questions, onChange }) {
                 onValueChange={(v) => set(i, { ...q, correct_index: Number(v) })}
                 aria-label="Correct answer"
               >
-                {q.options.map((o, oi) => (
+                {optionsOf(q).map((o, oi) => (
                   <div key={oi} className="flex items-center gap-2">
                     <RadioGroupItem value={String(oi)} aria-label={`Option ${oi + 1} is correct`} />
                     <Input
                       value={o}
                       onChange={(e) =>
-                        set(i, { ...q, options: q.options.map((x, xi) => (xi === oi ? e.target.value : x)) })
+                        set(i, {
+                          ...q,
+                          options: optionsOf(q).map((x, xi) => (xi === oi ? e.target.value : x)),
+                        })
                       }
                       placeholder={`Option ${oi + 1}`}
                     />

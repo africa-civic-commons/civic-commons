@@ -31,7 +31,9 @@ const nextConfig = {
     };
   },
   experimental: {
-    proxyClientMaxBodySize: "500mb",
+    // Next's own server copies each body it forwards into memory, so only local development gets room for full-size
+    // uploads. Production is on Vercel; anywhere else, uploads over the default 10 MB need to go to the API directly.
+    ...(process.env.NODE_ENV === "development" && { proxyClientMaxBodySize: "500mb" }),
     proxyTimeout: 120_000,
   },
 };

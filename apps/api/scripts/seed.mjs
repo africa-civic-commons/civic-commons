@@ -1,6 +1,7 @@
 // Seeds published starter courses. Safe to re-run: courses whose title already exists are skipped.
 // Usage: pnpm --filter api db:seed
 import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import pg from 'pg';
 
 for (const file of ['.env', '../web/.env']) {
@@ -9,14 +10,9 @@ for (const file of ['.env', '../web/.env']) {
   } catch {}
 }
 
-const mc = (question, options, correct_index, explanation) => ({
-  type: 'multiple_choice',
-  question,
-  options,
-  correct_index,
-  answer: '',
-  explanation,
-});
+// Quiz questions hold the answers, so they stay out of git. The file maps each course title to its questions.
+const QUESTIONS = 'scripts/seed-questions.local.json';
+const questions = existsSync(QUESTIONS) ? JSON.parse(readFileSync(QUESTIONS, 'utf8')) : {};
 
 const COURSES = [
   {
@@ -61,43 +57,6 @@ const COURSES = [
         ],
       },
     ],
-    questions: [
-      mc(
-        'Under the 1992 Constitution, minerals in their natural state belong to…',
-        [
-          'The landowner',
-          'The Republic, held in trust for the people',
-          'The mining company',
-          'The chief of the area',
-        ],
-        1,
-        'Article 257(6) vests minerals in the President on behalf of the people.',
-      ),
-      mc(
-        'Which law is Ghana’s main mining statute?',
-        ['Act 703', 'Act 936', 'Act 989', 'Act 490'],
-        0,
-        'The Minerals and Mining Act, 2006 is Act 703.',
-      ),
-      mc(
-        'Which right lets a company extract and sell minerals?',
-        ['Reconnaissance licence', 'Prospecting licence', 'Mining lease', 'Building permit'],
-        2,
-        'Only a mining lease allows extraction and sale at scale.',
-      ),
-      mc(
-        'Small-scale mining licences are reserved for…',
-        ['Foreign investors', 'Ghanaian citizens', 'District Assemblies', 'Any registered company'],
-        1,
-        'Act 703 reserves small-scale mining for Ghanaians.',
-      ),
-      mc(
-        'Which body advises the Minister and monitors the mining sector?',
-        ['Bank of Ghana', 'Minerals Commission', 'Electoral Commission', 'Ghana Health Service'],
-        1,
-        'The Minerals Commission regulates and monitors mining.',
-      ),
-    ],
   },
   {
     title: 'Tracking Mineral Royalties to Your District',
@@ -133,53 +92,6 @@ const COURSES = [
           },
         ],
       },
-    ],
-    questions: [
-      mc(
-        'A royalty is paid…',
-        [
-          'Only when the mine makes a profit',
-          'As a share of the value of minerals produced',
-          'By the district to the mine',
-          'Once, when the licence is granted',
-        ],
-        1,
-        'Royalties are based on production value, not profit.',
-      ),
-      mc(
-        'Which act created the Mineral Development Fund?',
-        ['Act 912', 'Act 703', 'Act 815', 'Act 989'],
-        0,
-        'The Minerals Development Fund Act, 2016 is Act 912.',
-      ),
-      mc(
-        'Who can tell you what MDF money your district received?',
-        ['The District Assembly', 'A private bank', 'A mining equipment supplier', 'No one; it is secret'],
-        0,
-        'District Assemblies receive and account for MDF transfers.',
-      ),
-      mc(
-        'Royalties are different from corporate income tax because…',
-        [
-          'They are optional',
-          'They are due even without profit',
-          'They are paid to chiefs only',
-          'They go abroad',
-        ],
-        1,
-        'Royalties are due on production regardless of profit.',
-      ),
-      mc(
-        'Where can you compare planned and actual mining spending?',
-        [
-          'The district’s budget and annual report',
-          'A company advert',
-          'Social media rumours',
-          'A licence certificate',
-        ],
-        0,
-        'Budgets show plans; annual reports show what happened.',
-      ),
     ],
   },
   {
@@ -217,48 +129,6 @@ const COURSES = [
         ],
       },
     ],
-    questions: [
-      mc(
-        'Who presents the national budget to Parliament?',
-        [
-          'The Chief Justice',
-          'The Minister for Finance',
-          'The Auditor-General',
-          'The Electoral Commissioner',
-        ],
-        1,
-        'The Minister for Finance presents the budget statement.',
-      ),
-      mc(
-        'Which law authorises government spending each year?',
-        ['The Appropriation Act', 'The Mining Act', 'The Local Governance Act', 'The RTI Act'],
-        0,
-        'Parliament passes an Appropriation Act to approve spending.',
-      ),
-      mc(
-        'The deficit is…',
-        ['Money saved', 'Spending above revenue', 'A type of tax', 'Foreign aid'],
-        1,
-        'A deficit is when spending exceeds revenue.',
-      ),
-      mc(
-        'Who audits government spending?',
-        ['The Auditor-General', 'The Minister for Finance', 'The President', 'A private bank'],
-        0,
-        'The Auditor-General audits public accounts and reports to Parliament.',
-      ),
-      mc(
-        'A good way to track the budget is to…',
-        [
-          'Follow one allocation from plan to release',
-          'Read only the headlines',
-          'Ignore audit reports',
-          'Wait for elections',
-        ],
-        0,
-        'Following a single line shows whether promises became spending.',
-      ),
-    ],
   },
   {
     title: 'The Common Fund, Explained',
@@ -293,38 +163,6 @@ const COURSES = [
           },
         ],
       },
-    ],
-    questions: [
-      mc(
-        'The Constitution sets the DACF at no less than…',
-        ['1% of revenue', '5% of revenue', '20% of revenue', '50% of revenue'],
-        1,
-        'Article 252 sets a floor of 5% of total revenue.',
-      ),
-      mc(
-        'Who approves the DACF sharing formula?',
-        ['Parliament', 'Each chief', 'The Minerals Commission', 'A private auditor'],
-        0,
-        'Parliament approves the formula every year.',
-      ),
-      mc(
-        'Which is a factor in the formula?',
-        ['Need', 'Football results', 'Rainfall only', 'Number of churches'],
-        0,
-        'Need is one of the core factors.',
-      ),
-      mc(
-        '“Deducted at source” means…',
-        ['Money taken off before it reaches the assembly', 'A tax on traders', 'A loan', 'A bonus'],
-        0,
-        'Some DACF is spent centrally before release.',
-      ),
-      mc(
-        'Where should you ask about DACF projects?',
-        ['Your District Assembly', 'A mining company', 'A radio DJ', 'Nowhere'],
-        0,
-        'Assemblies must account for DACF spending.',
-      ),
     ],
   },
   {
@@ -362,38 +200,6 @@ const COURSES = [
         ],
       },
     ],
-    questions: [
-      mc(
-        'Which act governs local government in Ghana?',
-        ['Act 936', 'Act 703', 'Act 989', 'Act 912'],
-        0,
-        'The Local Governance Act, 2016 is Act 936.',
-      ),
-      mc(
-        'Who chairs Assembly meetings?',
-        ['The Presiding Member', 'The DCE', 'The MP', 'The Regional Minister'],
-        0,
-        'The Presiding Member chairs meetings.',
-      ),
-      mc(
-        'The structure closest to the community is…',
-        ['The Unit Committee', 'Parliament', 'The Supreme Court', 'The Council of State'],
-        0,
-        'Unit Committees are the lowest tier.',
-      ),
-      mc(
-        'Can the area MP vote in the Assembly?',
-        ['Yes', 'No', 'Only on budgets', 'Only on Fridays'],
-        1,
-        'MPs are members without voting rights.',
-      ),
-      mc(
-        'A fee-fixing resolution sets…',
-        ['Local tolls, fees and permits', 'National tax rates', 'Exchange rates', 'Mining royalties'],
-        0,
-        'Assemblies fix local fees by resolution.',
-      ),
-    ],
   },
   {
     title: 'How Unit Committees Work',
@@ -417,48 +223,6 @@ const COURSES = [
           },
         ],
       },
-    ],
-    questions: [
-      mc(
-        'Unit Committees mainly…',
-        [
-          'Link communities to the Assembly',
-          'Run the national budget',
-          'Grant mining leases',
-          'Appoint judges',
-        ],
-        0,
-        'They are the bridge between residents and the Assembly.',
-      ),
-      mc(
-        'Which is a typical Unit Committee task?',
-        ['Sanitation and community projects', 'Printing money', 'Foreign policy', 'Licensing mines'],
-        0,
-        'Sanitation and local projects are core tasks.',
-      ),
-      mc(
-        'The best way to raise an issue is…',
-        [
-          'One clear issue with evidence',
-          'A long list without detail',
-          'Only on social media',
-          'Anonymously, without facts',
-        ],
-        0,
-        'Focused, evidenced issues get action.',
-      ),
-      mc(
-        'Unit Committees sit…',
-        ['Below the District Assembly', 'Above Parliament', 'Inside the Supreme Court', 'Outside government'],
-        0,
-        'They are the lowest tier under the Assembly.',
-      ),
-      mc(
-        'Unit Committees can help with…',
-        ['Revenue mobilisation', 'Declaring war', 'Setting interest rates', 'Issuing passports'],
-        0,
-        'They support local revenue collection.',
-      ),
     ],
   },
   {
@@ -497,38 +261,6 @@ const COURSES = [
         ],
       },
     ],
-    questions: [
-      mc(
-        'Which agency approves environmental permits in Ghana?',
-        ['The EPA', 'The Electoral Commission', 'The Bank of Ghana', 'GRA'],
-        0,
-        'The Environmental Protection Agency issues permits.',
-      ),
-      mc(
-        'Which regulations set out the EIA process?',
-        ['LI 1652', 'Act 989', 'Act 936', 'Act 815'],
-        0,
-        'The Environmental Assessment Regulations, 1999 are LI 1652.',
-      ),
-      mc(
-        'The “baseline” section describes…',
-        ['Conditions before the project', 'The company’s profits', 'Election results', 'Staff salaries'],
-        0,
-        'The baseline records conditions before work starts.',
-      ),
-      mc(
-        'Where is a draft EIS often available?',
-        ['At the District Assembly', 'Only abroad', 'Nowhere', 'At the police station only'],
-        0,
-        'Drafts are often placed at the Assembly for the public.',
-      ),
-      mc(
-        'A warning sign in a mitigation plan is…',
-        ['No budget or named owner', 'A clear timetable', 'A monitoring plan', 'Community consultation'],
-        0,
-        'Mitigation without money or ownership rarely happens.',
-      ),
-    ],
   },
   {
     title: 'Asking for Information That Counts',
@@ -562,43 +294,6 @@ const COURSES = [
           },
         ],
       },
-    ],
-    questions: [
-      mc(
-        'Which law gives Ghanaians the right to request public information?',
-        ['Act 989', 'Act 703', 'Act 912', 'Act 936'],
-        0,
-        'The Right to Information Act, 2019 is Act 989.',
-      ),
-      mc(
-        'How long do institutions generally have to respond?',
-        ['14 days', '1 year', '6 months', 'No limit'],
-        0,
-        'The default response time is 14 days.',
-      ),
-      mc(
-        'Who handles RTI requests inside an institution?',
-        ['The information officer', 'The security guard', 'The receptionist only', 'The MP'],
-        0,
-        'Each institution designates an information officer.',
-      ),
-      mc(
-        'If an internal review fails, you can apply to…',
-        ['The RTI Commission', 'The Minerals Commission', 'The Electoral Commission', 'A bank'],
-        0,
-        'The RTI Commission hears appeals.',
-      ),
-      mc(
-        'A strong request…',
-        [
-          'Names the document and a date range',
-          'Asks for “everything”',
-          'Has no date',
-          'Is sent without a copy kept',
-        ],
-        0,
-        'Specific requests are faster and harder to refuse.',
-      ),
     ],
   },
 ];
@@ -647,12 +342,15 @@ try {
         );
       }
     }
-    await client.query('insert into quizzes (id, course_id, title, questions) values ($1, $2, $3, $4)', [
-      randomUUID(),
-      courseId,
-      `${c.title} Final Quiz`,
-      JSON.stringify(c.questions),
-    ]);
+    if (questions[c.title]?.length)
+      await client.query('insert into quizzes (id, course_id, title, questions) values ($1, $2, $3, $4)', [
+        randomUUID(),
+        courseId,
+        `${c.title} Final Quiz`,
+        JSON.stringify(questions[c.title]),
+      ]);
+    else
+      console.warn(`No quiz for "${c.title}": add its questions to ${QUESTIONS}, or in the course editor.`);
     added++;
   }
   await client.query('commit');

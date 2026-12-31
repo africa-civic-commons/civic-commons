@@ -2,12 +2,13 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/api/client";
+import { useAuth } from "@/lib/AuthContext";
 import { timeAgo } from "@/lib/utils";
 import { initials } from "@/components/app/AppLayout";
-import { Meter, Notice, Page, PageTitle, SearchField, Stats, Toolbar } from "@/components/app/kit";
+import { Meter, Notice, Page, Pager, PageTitle, SearchField, Stats, Toolbar } from "@/components/app/kit";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,7 +70,10 @@ function RemoveDialog({ courseId, learner, onOpenChange }) {
   );
 }
 
+// Stewards enrol people directly. Course authors send an invitation instead, and aren't told who has an account.
 function AddLearner({ courseId }) {
+  const { user } = useAuth();
+  const steward = user?.role === "admin";
   const qc = useQueryClient();
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -77,12 +81,18 @@ function AddLearner({ courseId }) {
     e.preventDefault();
     setBusy(true);
     try {
-      const { added } = await api.learners.add(courseId, email.trim());
-      toast.success(added ? `Enrolled ${email.trim()}` : `${email.trim()} is already enrolled`);
+      const { added, invited } = await api.learners.add(courseId, email.trim());
+      toast.success(
+        invited
+          ? `Invitation sent to ${email.trim()}`
+          : added
+            ? `Enrolled ${email.trim()}`
+            : `${email.trim()} is already enrolled`,
+      );
       setEmail("");
       qc.invalidateQueries({ queryKey: ["learners", courseId] });
     } catch (err) {
-      toast.error(err.message || "Couldn't enrol them");
+      toast.error(err.message || (steward ? "Couldn't enrol them" : "Couldn't send the invitation"));
     } finally {
       setBusy(false);
     }
@@ -95,11 +105,11 @@ function AddLearner({ courseId }) {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="learner@example.com"
-        aria-label="Email of the learner to enrol"
+        aria-label={steward ? "Email of the learner to enrol" : "Email to send an invitation to"}
         className="sm:w-60"
       />
       <Button type="submit" disabled={busy} className="shrink-0">
-        {busy ? <Loader2 className="animate-spin" /> : <Plus />} Enrol
+        {busy ? <Loader2 className="animate-spin" /> : <Plus />} {steward ? "Enrol" : "Invite"}
       </Button>
     </form>
   );
@@ -112,9 +122,12 @@ export default function CourseLearners() {
   const [q, setQ] = useState("");
   const [removing, setRemoving] = useState(null);
 
+  const [page, setPage] = useState(0);
+  const needle = q.trim();
   const { data, isLoading, error } = useQuery({
-    queryKey: ["learners", id],
-    queryFn: () => api.learners.list(id),
+    queryKey: ["learners", id, needle, page],
+    queryFn: () => api.learners.list(id, { q: needle, page }),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 
@@ -141,13 +154,8 @@ export default function CourseLearners() {
     );
   }
 
-  const learners = data?.learners || [];
+  const shown = data?.learners || [];
   const total = data?.lesson_count || 0;
-  const needle = q.trim().toLowerCase();
-  const shown = learners.filter(
-    (l) =>
-      !needle || `${l.full_name || ""} ${l.email || ""} ${l.country || ""}`.toLowerCase().includes(needle),
-  );
 
   const setBlocked = async (l, blocked) => {
     try {
@@ -184,12 +192,9 @@ export default function CourseLearners() {
 
         <Stats
           items={[
-            ["Enrolled", isLoading ? "–" : learners.length],
-            [
-              "Finished course",
-              isLoading ? "–" : learners.filter((l) => total && l.completed >= total).length,
-            ],
-            ["Certificates", isLoading ? "–" : learners.filter((l) => l.certificate_id).length],
+            ["Enrolled", isLoading ? "–" : data.enrolled],
+            ["Finished course", isLoading ? "–" : data.finished],
+            ["Certificates", isLoading ? "–" : data.certificates],
             ["Open reports", isLoading ? "–" : data.open_reports],
           ]}
         />
@@ -198,7 +203,10 @@ export default function CourseLearners() {
           <Toolbar className="sm:justify-end">
             <SearchField
               value={q}
-              onChange={setQ}
+              onChange={(v) => {
+                setQ(v);
+                setPage(0);
+              }}
               placeholder="Name, email or country"
               label="Search learners"
             />
@@ -312,6 +320,7 @@ export default function CourseLearners() {
               </TableBody>
             </Table>
           </div>
+          <Pager page={page} total={data?.total} onPage={setPage} />
         </div>
       </div>
       <RemoveDialog courseId={id} learner={removing} onOpenChange={(open) => !open && setRemoving(null)} />

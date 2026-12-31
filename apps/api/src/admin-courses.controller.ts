@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -9,15 +10,20 @@ import {
   Param,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { asc, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { StorageDisk } from '@nestjs/storage';
+import { and, asc, count, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { z } from 'zod/v4';
 import { isAdmin, SignedIn } from './auth.js';
 import * as s from './db/schema.js';
 import type { AudioTrack, User } from './db/schema.js';
 import { cleanLesson } from './entities.controller.js';
+import { assertMedia, deleteCourseFiles, safeMedia, uploadKeys } from './media.js';
+import { contains, paging, type PageQuery } from './paging.js';
+import { parseQuestions, type Question } from './quiz.js';
 
 const text = z.string().nullish();
 const passMark = 'Pass mark must be 0–100';
@@ -62,7 +68,7 @@ type LessonIn = {
   duration_minutes?: number;
 };
 type ModuleIn = { id?: string; title: string; description?: string; lessons: LessonIn[] };
-type CourseTree = { course: Record<string, unknown>; modules: ModuleIn[]; questions?: unknown[] };
+type CourseTree = { course: Record<string, unknown>; modules: ModuleIn[]; questions?: Question[] };
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
@@ -71,6 +77,7 @@ function parseTree(body: any): CourseTree {
   const parsed = CourseIn.safeParse(body?.course ?? {});
   if (!parsed.success) throw new BadRequestException(parsed.error.issues[0].message);
   const course: Record<string, unknown> = parsed.data;
+  assertMedia(course);
   if (course.scope === 'general') course.country = null;
 
   if (!Array.isArray(body?.modules)) throw new BadRequestException('modules must be an array');
@@ -99,21 +106,29 @@ function parseTree(body: any): CourseTree {
   if (course.status === 'published' && !modules.some((m) => m.lessons.length))
     throw new BadRequestException('A published course needs at least one lesson');
 
-  const questions = Array.isArray(body?.questions) ? body.questions : undefined;
+  const questions = body.questions === undefined ? undefined : parseQuestions(body.questions);
   return { course, modules, questions };
 }
 
 @Controller('admin/courses')
 export class AdminCoursesController {
-  constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+  constructor(
+    @InjectDrizzle() private readonly db: NodePgDatabase,
+    private readonly disk: StorageDisk,
+  ) {}
 
   @Get()
-  async list(@SignedIn() user: User) {
+  async list(@SignedIn() user: User, @Query() query: PageQuery & { status?: unknown }) {
     this.assertAdmin(user);
     const c = s.courses;
+    const { limit, offset, needle } = paging(query);
+    const where = and(
+      contains(needle, c.title, c.code, c.created_by),
+      typeof query.status === 'string' ? eq(c.status, query.status) : undefined,
+    );
     // Table-qualified by hand: Drizzle leaves columns unqualified in a single-table select,
     // which would make `course_id = id` compare the subquery's own columns.
-    return this.db
+    const page = this.db
       .select({
         ...getTableColumns(c),
         module_count: sql<number>`(select count(*)::int from ${s.modules} where ${s.modules}.course_id = ${c}.id)`,
@@ -121,8 +136,18 @@ export class AdminCoursesController {
         learner_count: sql<number>`(select count(*)::int from ${s.enrollments} where ${s.enrollments}.course_id = ${c}.id)`,
       })
       .from(c)
-      .orderBy(desc(c.updated_date))
-      .limit(500);
+      .where(where)
+      .orderBy(desc(c.updated_date), c.id)
+      .limit(limit)
+      .offset(offset);
+    const [items, total, statuses, enrollments] = await Promise.all([
+      page,
+      this.db.$count(c, where),
+      this.db.select({ status: c.status, n: count() }).from(c).groupBy(c.status),
+      this.db.$count(s.enrollments),
+    ]);
+    const counts = Object.fromEntries(statuses.map((r) => [r.status, r.n]));
+    return { items: items.map(safeMedia), total, counts, enrollments };
   }
 
   @Get(':id')
@@ -136,9 +161,14 @@ export class AdminCoursesController {
       this.db.select().from(s.quizzes).where(eq(s.quizzes.course_id, id)).limit(1),
     ]);
     return {
-      course,
-      modules: modules.map((m) => ({ ...m, lessons: lessons.filter((l) => l.module_id === m.id) })),
+      // Read before its content, so a change in between makes the revision stale and the save or publish is refused.
+      course: safeMedia(course),
+      modules: modules.map((m) => ({
+        ...m,
+        lessons: lessons.filter((l) => l.module_id === m.id).map(safeMedia),
+      })),
       questions: quiz?.questions ?? [],
+      quiz_title: quiz?.title ?? null,
     };
   }
 
@@ -165,13 +195,20 @@ export class AdminCoursesController {
   async update(@SignedIn() user: User, @Param('id') id: string, @Body() body: unknown) {
     this.assertAdmin(user);
     const tree = parseTree(body);
+    const opened = (body as { course?: { revision?: unknown } }).course?.revision;
+    if (!Number.isInteger(opened)) throw new BadRequestException('Open the course again before saving it');
     await this.db.transaction(async (tx) => {
-      const [course] = await tx
-        .update(s.courses)
-        .set(tree.course)
-        .where(eq(s.courses.id, id))
-        .returning({ id: s.courses.id });
+      const c = s.courses;
+      const [course] = await tx.select({ revision: c.revision }).from(c).where(eq(c.id, id)).for('update');
       if (!course) throw new NotFoundException();
+      if (course.revision !== opened)
+        throw new ConflictException(
+          'This course changed after you opened it. Copy anything you want to keep, then reload the page.',
+        );
+      await tx
+        .update(c)
+        .set({ ...tree.course, revision: sql`${c.revision} + 1` })
+        .where(eq(c.id, id));
       await this.saveChildren(tx, id, tree, user);
     });
     return this.get(user, id);
@@ -181,11 +218,13 @@ export class AdminCoursesController {
   async remove(@SignedIn() user: User, @Param('id') id: string) {
     this.assertAdmin(user);
     // Children cascade in the database. Certificates stay: they carry the course title and must keep verifying.
-    const [course] = await this.db
-      .delete(s.courses)
-      .where(eq(s.courses.id, id))
-      .returning({ id: s.courses.id });
-    if (!course) throw new NotFoundException();
+    const files = await this.db.transaction(async (tx) => {
+      const lessons = await tx.select().from(s.lessons).where(eq(s.lessons.course_id, id));
+      const [course] = await tx.delete(s.courses).where(eq(s.courses.id, id)).returning();
+      if (!course) throw new NotFoundException();
+      return uploadKeys(course, lessons);
+    });
+    await deleteCourseFiles(this.db, this.disk, files);
     return { ok: true };
   }
 
@@ -252,12 +291,13 @@ export class AdminCoursesController {
         .select({ id: s.quizzes.id })
         .from(s.quizzes)
         .where(eq(s.quizzes.course_id, courseId));
+      const title = `${tree.course.title} Final Quiz`;
       if (quiz)
-        await tx.update(s.quizzes).set({ questions: tree.questions }).where(eq(s.quizzes.id, quiz.id));
+        await tx.update(s.quizzes).set({ title, questions: tree.questions }).where(eq(s.quizzes.id, quiz.id));
       else if (tree.questions.length)
         await tx.insert(s.quizzes).values({
           course_id: courseId,
-          title: `${tree.course.title} Final Quiz`,
+          title,
           questions: tree.questions,
           created_by_id: user.id,
         });
