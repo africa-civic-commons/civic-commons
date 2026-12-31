@@ -10,6 +10,7 @@ import { courseImage } from "@/lib/civic";
 import { ArrowRight, Award, Lock, MessageCircle } from "@/components/icons";
 import { Dial, Meter, Notice, Page, PillarTag, Properties, Section } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
+import Formats, { FORMATS, courseFormats, lessonFormats } from "@/components/learn/Formats";
 import { RateCourse, RatingSummary, Reviews } from "@/components/app/Rating";
 import { isFullAccess } from "@/lib/civic";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -84,6 +85,7 @@ export default function CourseDetail() {
   const done = new Set(enrollment?.completed_lesson_ids || []);
   const allDone = lessons.length > 0 && done.size >= lessons.length;
   const firstOpen = lessons.find((l) => !done.has(l.id)) || lessons[0];
+  const audioLanguages = [...new Set(lessons.flatMap((l) => (l.audio_tracks || []).map((t) => t.language)))];
   const full = isFullAccess(user);
   const lockedCourse = course.scope === "country_specific" && !full;
   const moderator = user?.role === "admin" || (user && course.created_by_id === user.id);
@@ -199,6 +201,13 @@ export default function CourseDetail() {
                   {course.duration_minutes || 30} min
                 </span>,
               ],
+              lessons.length > 0 && [
+                "Formats",
+                courseFormats(lessons)
+                  .map((f) => FORMATS[f].label)
+                  .join(", "),
+              ],
+              audioLanguages.length > 0 && ["Audio in", audioLanguages.join(", ")],
               ["Rating", <RatingSummary key="r" course={course} />],
               ["Language", course.language || "English"],
               [
@@ -283,6 +292,7 @@ export default function CourseDetail() {
                               {l.title}
                             </span>
                             {isNext && <Badge variant="brand">Up next</Badge>}
+                            <Formats formats={lessonFormats(l)} className="text-muted-foreground" />
                             <span className="w-14 shrink-0 text-right tabular-nums text-muted-foreground">
                               {l.duration_minutes || 8} min
                             </span>

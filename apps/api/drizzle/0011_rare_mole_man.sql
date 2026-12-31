@@ -1,0 +1,1 @@
+ALTER TABLE "lessons" ADD COLUMN "audio_tracks" jsonb DEFAULT '[]'::jsonb NOT NULL;

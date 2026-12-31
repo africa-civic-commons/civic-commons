@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { PillarTag } from "@/components/app/kit";
 import { courseImage } from "@/lib/civic";
 import { RatingSummary } from "@/components/app/Rating";
+import Formats from "@/components/learn/Formats";
 
 export default function CourseCard({ course, badge }) {
   return (
@@ -38,6 +39,7 @@ export default function CourseCard({ course, badge }) {
           <span>
             {course.duration_minutes || 30} min · {course.language || "English"}
           </span>
+          <Formats formats={course.formats} />
         </div>
       </div>
     </Link>

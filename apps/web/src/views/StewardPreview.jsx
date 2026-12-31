@@ -4,7 +4,9 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useAuth } from "@/lib/AuthContext";
+import AudioLanguages from "@/components/learn/AudioLanguages";
 import RichContent from "@/components/learn/RichContent";
+import Toolkit from "@/components/learn/Toolkit";
 import VideoPlayer from "@/components/learn/VideoPlayer";
 import { AdminsOnly } from "@/views/StewardReview";
 import { Page } from "@/components/app/kit";
@@ -49,9 +51,11 @@ export default function StewardPreview() {
                 </p>
                 <h2 className="type-heading">{l.title}</h2>
               </div>
-              {l.video_url && <VideoPlayer url={l.video_url} />}
+              {l.video_url && <VideoPlayer url={l.video_url} title={l.title} />}
               {l.audio_url && <audio controls preload="none" src={l.audio_url} className="w-full" />}
+              <AudioLanguages tracks={l.audio_tracks} />
               <RichContent markdown={l.content} />
+              <Toolkit lesson={l} />
             </li>
           ))}
         </ol>

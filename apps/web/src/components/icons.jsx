@@ -142,6 +142,12 @@ export const LogOut = custom(
 export const PenSquare = custom(
   <path d="M11.5 4.5H6a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h11.5a2 2 0 0 0 2-2v-5.5M17.5 3.8a1.8 1.8 0 0 1 2.6 2.6L12.5 14l-3.3.8.8-3.3z" />,
 );
+export const Pause = custom(
+  <>
+    <rect x="6.5" y="5" width="3.5" height="14" rx="1" />
+    <rect x="14" y="5" width="3.5" height="14" rx="1" />
+  </>,
+);
 export const Play = custom(
   <path d="M7 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 7 5.2z" />,
 );
@@ -191,6 +197,10 @@ export const Reply = custom(<path d="M9.5 6.5 4.5 11.5l5 5M4.5 11.5H14a5.5 5.5 0
 // Page with a plus, for creating something new.
 export const FilePlus = custom(
   <path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5zm0 0v5h5M12 11.5v6m-3-3h6" />,
+);
+// Page with lines, for a text lesson.
+export const FileText = custom(
+  <path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5zm0 0v5h5M8.5 13h7m-7 3.5h5" />,
 );
 // Person with a minus, for removing someone.
 export const UserMinus = custom(

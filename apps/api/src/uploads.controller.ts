@@ -35,6 +35,7 @@ const EXT: Record<string, string> = {
   'audio/mpeg': 'mp3',
   'audio/mp4': 'm4a',
   'audio/ogg': 'ogg',
+  'application/pdf': 'pdf',
 };
 
 function detectMedia(bytes: Buffer) {

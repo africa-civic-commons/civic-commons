@@ -97,6 +97,30 @@ const SYSTEM = new Set([
   'rating_count',
 ]);
 const COURSE_ADMIN_FIELDS = ['review_feedback', 'is_starter'];
+// Toolkits and audio tracks are rendered as links, so only web addresses and uploaded files may be saved.
+const isLink = (url: unknown) => typeof url === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(url);
+const trimmed = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/** Checks a lesson's toolkit and audio tracks, and keeps only the known track fields. */
+export function cleanLesson<T extends { toolkit_url?: unknown; audio_tracks?: unknown }>(lesson: T): T {
+  if (lesson.toolkit_url && !isLink(lesson.toolkit_url))
+    throw new BadRequestException('The toolkit must be an uploaded PDF or a link starting with https://');
+  if (lesson.audio_tracks === undefined) return lesson;
+  if (!Array.isArray(lesson.audio_tracks) || lesson.audio_tracks.length > 20)
+    throw new BadRequestException('Audio languages must be a list of up to 20');
+  const audio_tracks = lesson.audio_tracks
+    .map((t) => ({
+      language: trimmed(t?.language, 60),
+      url: trimmed(t?.url, 2000),
+      title: trimmed(t?.title, 200),
+    }))
+    .filter((t) => t.language || t.url);
+  if (audio_tracks.some((t) => !t.language || !isLink(t.url)))
+    throw new BadRequestException(
+      'Each audio language needs a name and an uploaded file or a link starting with https://',
+    );
+  return { ...lesson, audio_tracks };
+}
 const isPrimitive = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v);
 
 function rule(name: string) {
@@ -113,7 +137,7 @@ function rule(name: string) {
         throw new ForbiddenException('Only stewards can publish or reject courses');
       }
     }
-    return row;
+    return r.table === s.lessons ? cleanLesson(row) : row;
   };
   const canWrite = (user: User, row?: any) =>
     r.write === 'owner'
@@ -169,7 +193,13 @@ export class EntitiesController {
       .where(where)
       .orderBy(sort.startsWith('-') ? desc(e.cols[field]) : asc(e.cols[field]))
       .limit(Math.min(Number(limit) || 100, 500));
-    return { items: items.map((row) => e.show(row, user)) };
+    const formats = e.table === s.courses ? await this.formats(items.map((c) => c.id as string)) : undefined;
+    return {
+      items: items.map((row) => ({
+        ...e.show(row, user),
+        ...(formats && { formats: formats.get(row.id as string) ?? [] }),
+      })),
+    };
   }
 
   @Post()
@@ -226,6 +256,25 @@ export class EntitiesController {
     await this.db.delete(e.table).where(eq(e.cols.id, id));
     if (e.child) await this.reReview(user, [row.course_id]);
     return { ok: true };
+  }
+
+  /** Which of video, audio and text each course's lessons offer, for the icons on course cards. */
+  private async formats(ids: string[]) {
+    if (!ids.length) return new Map<string, string[]>();
+    const l = s.lessons;
+    const rows = await this.db
+      .select({
+        id: l.course_id,
+        video: sql<boolean>`bool_or(${l.video_url} <> '')`,
+        audio: sql<boolean>`bool_or(${l.audio_url} <> '' or ${l.audio_tracks} <> '[]'::jsonb)`,
+        text: sql<boolean>`bool_or(${l.content} <> '')`,
+      })
+      .from(l)
+      .where(inArray(l.course_id, ids))
+      .groupBy(l.course_id);
+    return new Map(
+      rows.map((r) => [r.id, (['video', 'audio', 'text'] as const).filter((f) => r[f])] as const),
+    );
   }
 
   /** A non-admin edit to a published course sends it back to the review queue. */

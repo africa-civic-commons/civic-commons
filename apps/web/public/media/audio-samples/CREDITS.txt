@@ -1,0 +1,9 @@
+Sample recordings for local development. They are everyday money phrases, not translations of any lesson.
+Replace them with approved lesson recordings before launch.
+
+Source: Financial Inclusion Speech Dataset, Ashesi University and Nokwary Technologies, funded by Lacuna Fund (2022).
+https://github.com/Ashesi-Org/Financial-Inclusion-Speech-Dataset
+Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Changes: several short recordings per language were trimmed, joined, levelled and converted to AAC.
+Fetched from Hugging Face copies: ghanaopenai/akuapem_multispeaker_audio_transcribed,
+ghanaopenai/fante-multispeaker_speech-text-20k, ghanaopenai/ga-multispeaker-speech-text-20k.

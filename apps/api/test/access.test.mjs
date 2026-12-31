@@ -90,6 +90,18 @@ describe('course visibility', () => {
     );
   });
 
+  test('the catalogue says which formats each course offers', async () => {
+    const admin = await makeUser({ role: 'admin' });
+    const { lesson } = await makeCourse(admin, { status: 'published' });
+    const formats = async () => (await entities.list('Course', null)).items[0].formats;
+    assert.deepEqual(await formats(), []);
+    await entities.update('Lesson', lesson.id, admin, { video_url: 'https://youtu.be/x', audio_url: '' });
+    await entities.update('Lesson', lesson.id, admin, { content: 'Notes' });
+    assert.deepEqual(await formats(), ['video', 'text']);
+    await entities.update('Lesson', lesson.id, admin, { audio_tracks: [{ language: 'Twi', url: '/a.mp3' }] });
+    assert.deepEqual(await formats(), ['video', 'audio', 'text']);
+  });
+
   test('country courses need full access', async () => {
     const admin = await makeUser({ role: 'admin' });
     const { course } = await makeCourse(admin, {
@@ -226,6 +238,45 @@ describe('admin course editor', () => {
     assert.equal(saved.course.pass_mark, 60);
     assert.equal(saved.modules[0].lessons.length, 1);
     await rejects(adminCourses.create(await makeUser(), tree({ title: 'T' })), 403);
+  });
+
+  test('saves a lesson toolkit and refuses unsafe links on both write paths', async () => {
+    const admin = await makeUser({ role: 'admin' });
+    const tree = (toolkit_url) => ({
+      course: { title: 'T', pillar: 'public_finance' },
+      modules: [{ title: 'M1', lessons: [{ title: 'L1', toolkit_url, toolkit_title: 'Contacts' }] }],
+    });
+    const saved = await adminCourses.create(admin, tree('/api/uploads/a.pdf'));
+    const [lesson] = saved.modules[0].lessons;
+    assert.equal(lesson.toolkit_url, '/api/uploads/a.pdf');
+    assert.equal(lesson.toolkit_title, 'Contacts');
+    for (const bad of ['javascript:alert(1)', '//evil.example/a.pdf', 'data:text/html,x']) {
+      await rejects(adminCourses.create(admin, tree(bad)), 400);
+      await rejects(entities.update('Lesson', lesson.id, admin, { toolkit_url: bad }), 400);
+    }
+    await entities.update('Lesson', lesson.id, admin, { toolkit_url: 'https://example.com/b.pdf' });
+  });
+
+  test('saves audio in several languages and refuses incomplete or unsafe tracks', async () => {
+    const admin = await makeUser({ role: 'admin' });
+    const tree = (audio_tracks) => ({
+      course: { title: 'T', pillar: 'public_finance' },
+      modules: [{ title: 'M1', lessons: [{ title: 'L1', audio_tracks }] }],
+    });
+    const twi = { language: ' Twi ', url: '/api/uploads/a.mp3', title: '', extra: 1 };
+    const saved = await adminCourses.create(admin, tree([twi, { language: '', url: '' }]));
+    const [lesson] = saved.modules[0].lessons;
+    assert.deepEqual(lesson.audio_tracks, [{ language: 'Twi', url: '/api/uploads/a.mp3', title: '' }]);
+    const bad = [
+      [{ language: 'Twi', url: '' }],
+      [{ language: '', url: '/a.mp3' }],
+      [{ language: 'Twi', url: 'javascript:alert(1)' }],
+      'Twi',
+    ];
+    for (const tracks of bad) {
+      await rejects(adminCourses.create(admin, tree(tracks)), 400);
+      await rejects(entities.update('Lesson', lesson.id, admin, { audio_tracks: tracks }), 400);
+    }
   });
 });
 

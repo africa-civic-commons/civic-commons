@@ -16,7 +16,8 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { z } from 'zod/v4';
 import { isAdmin, SignedIn } from './auth.js';
 import * as s from './db/schema.js';
-import type { User } from './db/schema.js';
+import type { AudioTrack, User } from './db/schema.js';
+import { cleanLesson } from './entities.controller.js';
 
 const text = z.string().nullish();
 const passMark = 'Pass mark must be 0–100';
@@ -54,6 +55,9 @@ type LessonIn = {
   title: string;
   video_url?: string;
   audio_url?: string;
+  audio_tracks?: AudioTrack[];
+  toolkit_url?: string;
+  toolkit_title?: string;
   content?: string;
   duration_minutes?: number;
 };
@@ -78,14 +82,19 @@ function parseTree(body: any): CourseTree {
       description: str(m.description) || undefined,
       lessons: (Array.isArray(m.lessons) ? m.lessons : [])
         .filter((l: any) => str(l?.title))
-        .map((l: any) => ({
-          id: typeof l.id === 'string' ? l.id : undefined,
-          title: str(l.title),
-          video_url: str(l.video_url) || undefined,
-          audio_url: str(l.audio_url) || undefined,
-          content: typeof l.content === 'string' ? l.content : undefined,
-          duration_minutes: Math.max(1, Math.round(Number(l.duration_minutes) || 8)),
-        })),
+        .map((l: any) =>
+          cleanLesson({
+            id: typeof l.id === 'string' ? l.id : undefined,
+            title: str(l.title),
+            video_url: str(l.video_url) || undefined,
+            audio_url: str(l.audio_url) || undefined,
+            audio_tracks: l.audio_tracks ?? undefined,
+            toolkit_url: str(l.toolkit_url) || undefined,
+            toolkit_title: str(l.toolkit_title) || undefined,
+            content: typeof l.content === 'string' ? l.content : undefined,
+            duration_minutes: Math.max(1, Math.round(Number(l.duration_minutes) || 8)),
+          }),
+        ),
     }));
   if (course.status === 'published' && !modules.some((m) => m.lessons.length))
     throw new BadRequestException('A published course needs at least one lesson');
@@ -213,6 +222,9 @@ export class AdminCoursesController {
           title: l.title,
           video_url: l.video_url ?? null,
           audio_url: l.audio_url ?? null,
+          audio_tracks: l.audio_tracks ?? [],
+          toolkit_url: l.toolkit_url ?? null,
+          toolkit_title: l.toolkit_title ?? null,
           content: l.content ?? null,
           duration_minutes: l.duration_minutes ?? 8,
           module_id: moduleId!,
