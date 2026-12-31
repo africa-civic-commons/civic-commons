@@ -58,7 +58,7 @@ export default function SignIn() {
       if (sendErr) return setError(clerkMessage(sendErr));
       return go("trust");
     }
-    if (signIn.status === "needs_new_password") return;
+    if (signIn.status === "needs_new_password") return go("reset");
     setError("We couldn't finish signing you in. Please try again.");
   };
 
@@ -83,13 +83,11 @@ export default function SignIn() {
     if (createErr) return setError(clerkMessage(createErr));
     const { error: err } = await signIn.resetPasswordEmailCode.sendCode();
     if (err) return setError(clerkMessage(err));
-    go("reset");
+    go("reset-code");
   });
 
   const reset = useZodForm(resetPasswordSchema, async (data) => {
     setError("");
-    const { error: codeErr } = await signIn.resetPasswordEmailCode.verifyCode({ code });
-    if (codeErr) return setError(clerkMessage(codeErr));
     await after(
       await signIn.resetPasswordEmailCode.submitPassword({
         password: data.password,
@@ -120,23 +118,24 @@ export default function SignIn() {
     </>
   );
 
-  if (step === "code" || step === "trust") {
+  if (step === "reset-code" || step === "trust") {
+    const resetting = step === "reset-code";
     const verify = (value = code) => {
       setError("");
       return (
-        step === "code"
-          ? signIn.emailCode.verifyCode({ code: value })
+        resetting
+          ? signIn.resetPasswordEmailCode.verifyCode({ code: value })
           : signIn.mfa.verifyEmailCode({ code: value })
       ).then(after);
     };
     return (
       <AuthShell
-        aside={notYou}
+        aside={resetting ? null : notYou}
         title="Check your email"
         description={
-          step === "trust"
-            ? `You're signing in on a new device. Enter the 6-digit code we sent to ${email}.`
-            : `Enter the 6-digit code we sent to ${email}.`
+          resetting
+            ? `Enter the 6-digit code we sent to ${email}.`
+            : `You're signing in on a new device. Enter the 6-digit code we sent to ${email}.`
         }
       >
         <form
@@ -149,16 +148,17 @@ export default function SignIn() {
           <CodeInput value={code} onChange={setCode} onComplete={verify} invalid={!!error} />
           <FormError>{error}</FormError>
           <SubmitButton busy={busy} disabled={code.length < 6 || busy}>
-            Verify and sign in
+            {resetting ? "Continue" : "Verify and sign in"}
           </SubmitButton>
         </form>
         <AuthLinks>
           <ResendCode
-            send={() => (step === "code" ? signIn.emailCode.sendCode() : signIn.mfa.sendEmailCode())}
+            send={() => (resetting ? signIn.resetPasswordEmailCode.sendCode() : signIn.mfa.sendEmailCode())}
             onError={setError}
           />
           <p>Not there? Check your spam folder.</p>
         </AuthLinks>
+        {resetting && back}
       </AuthShell>
     );
   }
@@ -192,18 +192,15 @@ export default function SignIn() {
 
   if (step === "reset") {
     return (
-      <AuthShell
-        title="Choose a new password"
-        description={`Enter the code we sent to ${email} and your new password.`}
-      >
+      <AuthShell title="Choose a new password" description={`Set a new password for ${email}.`}>
         <form noValidate className="flex flex-col gap-5" onSubmit={reset.onSubmit} onInput={reset.onInput}>
-          <CodeInput value={code} onChange={setCode} />
           <div className="space-y-2">
             <Label htmlFor="password">New password</Label>
             <PasswordInput
               id="password"
               name="password"
               autoComplete="new-password"
+              autoFocus
               required
               maxLength={72}
               value={password}
@@ -232,9 +229,7 @@ export default function SignIn() {
             />
             <FormError>{reset.errors.confirmPassword?.[0]}</FormError>
           </div>
-          <SubmitButton busy={busy} disabled={code.length < 6 || busy}>
-            Reset password and sign in
-          </SubmitButton>
+          <SubmitButton busy={busy}>Reset password and sign in</SubmitButton>
           <FormError>{error}</FormError>
         </form>
         {back}
