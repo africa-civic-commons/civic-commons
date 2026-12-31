@@ -100,14 +100,12 @@ export const initials = (name) =>
     .toUpperCase() || "L";
 
 function usePendingCount(enabled) {
-  const { data = [] } = useQuery({
-    queryKey: ["pendingCourses"],
+  const { data = 0 } = useQuery({
+    queryKey: ["pendingCourses", "count"],
     enabled,
-    queryFn: async () =>
-      (await api.entities.Course.filter({ status: "pending_review" }, { sort: "-created_date", limit: 50 }))
-        .items,
+    queryFn: () => api.entities.Course.count({ status: "pending_review" }),
   });
-  return data.length;
+  return data;
 }
 
 function useCloseOnNavigate() {
@@ -487,10 +485,10 @@ export default function AppLayout({ children }) {
   const { user, isLoadingAuth, isAuthenticated } = useAuth();
   const isAdmin = user?.role === "admin";
   const pending = usePendingCount(isAdmin);
-  const { data: reports = [] } = useQuery({
-    queryKey: ["openReports"],
+  const { data: reports } = useQuery({
+    queryKey: ["openReports", 0],
     enabled: isAdmin,
-    queryFn: api.discussion.openReports,
+    queryFn: () => api.discussion.openReports(),
   });
   const { certs } = useLearnerSummary();
 
@@ -543,7 +541,7 @@ export default function AppLayout({ children }) {
             {isAuthenticated && <InProgress />}
             {isAdmin && (
               <NavGroup label="Steward">
-                <NavItems items={STEWARD} counts={{ pending, reports: reports.length }} />
+                <NavItems items={STEWARD} counts={{ pending, reports: reports?.total ?? 0 }} />
               </NavGroup>
             )}
           </SidebarContent>

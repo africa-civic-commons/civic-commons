@@ -1,13 +1,13 @@
 "use client";
 import { Badge } from "@/components/ui/badge";
 import React, { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminsOnly } from "@/views/StewardReview";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Page, PageTitle, SearchField, Toolbar } from "@/components/app/kit";
+import { Page, Pager, PageTitle, SearchField, Toolbar } from "@/components/app/kit";
 import { initials } from "@/components/app/AppLayout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -20,10 +20,13 @@ export default function AdminAccess() {
   const [busy, setBusy] = useState(null);
   const [q, setQ] = useState("");
 
-  const { data: users = [], isLoading } = useQuery({
-    queryKey: ["adminUsers"],
+  const [page, setPage] = useState(0);
+  const needle = q.trim();
+  const { data, isLoading } = useQuery({
+    queryKey: ["adminUsers", needle, page],
+    placeholderData: keepPreviousData,
     enabled: user?.role === "admin",
-    queryFn: api.users.list,
+    queryFn: () => api.users.list({ q: needle, page }),
   });
 
   const crumbs = [{ label: "Steward" }, { label: "Access control" }];
@@ -35,11 +38,7 @@ export default function AdminAccess() {
     );
   }
 
-  const needle = q.trim().toLowerCase();
-  const shown = users.filter(
-    (u) => !needle || `${u.full_name || ""} ${u.email} ${u.country || ""}`.toLowerCase().includes(needle),
-  );
-  const fullCount = users.filter((u) => u.role === "admin" || u.access_level === "full").length;
+  const { items: shown = [], total = 0, everyone = 0, full: fullCount = 0 } = data ?? {};
 
   const setAccess = async (u, level) => {
     setBusy(u.id);
@@ -82,7 +81,7 @@ export default function AdminAccess() {
           meta={
             !isLoading && (
               <span className="tabular-nums">
-                {users.length} learners · {fullCount} full · {users.length - fullCount} basic
+                {everyone} learners · {fullCount} full · {everyone - fullCount} basic
               </span>
             )
           }
@@ -91,7 +90,10 @@ export default function AdminAccess() {
         <Toolbar className="sm:justify-end">
           <SearchField
             value={q}
-            onChange={setQ}
+            onChange={(v) => {
+              setQ(v);
+              setPage(0);
+            }}
             placeholder="Name, email or country"
             label="Search learners"
           />
@@ -193,6 +195,7 @@ export default function AdminAccess() {
             </TableBody>
           </Table>
         </div>
+        <Pager page={page} total={total} onPage={setPage} />
       </div>
     </Page>
   );

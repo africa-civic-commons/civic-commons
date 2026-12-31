@@ -13,7 +13,7 @@ import { AdminsOnly } from "@/views/StewardReview";
 import { COURSE_STATUS, DeleteCourseDialog } from "@/views/AdminCourses";
 import { Page } from "@/components/app/kit";
 import LessonEditor from "@/components/create/LessonEditor";
-import QuizEditor, { blankQuestion } from "@/components/create/QuizEditor";
+import QuizEditor, { blankQuestion, finishedQuestions } from "@/components/create/QuizEditor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -195,20 +195,14 @@ export default function AdminCourseEditor() {
   );
 
   const save = async (statusOverride) => {
-    const body = {
-      ...tree,
-      course: { ...course, ...(statusOverride && { status: statusOverride }) },
-      questions: questions.filter((q) =>
-        !q.question.trim()
-          ? false
-          : q.type === "open_ended"
-            ? !!q.answer?.trim()
-            : q.options.filter((o) => o.trim()).length >= 2,
-      ),
-    };
     if (!course.title.trim()) return toast.error("Give the course a title.");
     setBusy(true);
     try {
+      const body = {
+        ...tree,
+        course: { ...course, ...(statusOverride && { status: statusOverride }) },
+        questions: finishedQuestions(questions),
+      };
       const res = isNew ? await api.adminCourses.create(body) : await api.adminCourses.update(id, body);
       qc.invalidateQueries({ queryKey: ["adminCourses"] });
       qc.invalidateQueries({ queryKey: ["courses"] });

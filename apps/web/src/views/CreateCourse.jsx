@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import LessonEditor from "@/components/create/LessonEditor";
-import QuizEditor, { blankQuestion } from "@/components/create/QuizEditor";
+import QuizEditor, { blankQuestion, finishedQuestions } from "@/components/create/QuizEditor";
 import { Loader2, Plus, Trash2 } from "@/components/icons";
 import { toast } from "sonner";
 
@@ -68,8 +68,10 @@ export default function CreateCourse() {
       return;
     }
     setBusy(true);
+    let course;
     try {
-      const course = await api.entities.Course.create({
+      const qs = finishedQuestions(questions);
+      course = await api.entities.Course.create({
         title,
         pillar,
         summary,
@@ -93,11 +95,6 @@ export default function CreateCourse() {
           .map((l) => ({ ...l, course_id: course.id, module_id: m.id, order: order++ }));
         await api.entities.Lesson.bulkCreate(ls);
       }
-      const qs = questions.filter((q) => {
-        if (!q.question.trim()) return false;
-        if (q.type === "open_ended") return !!q.answer?.trim();
-        return q.options.filter((o) => o.trim()).length >= 2;
-      });
       if (qs.length)
         await api.entities.Quiz.create({ course_id: course.id, title: `${title} Final Quiz`, questions: qs });
       toast.success("Submitted for steward review");
@@ -109,6 +106,8 @@ export default function CreateCourse() {
       setCountry(COUNTRIES[0]);
       refetch();
     } catch (e) {
+      // Don't leave a half-saved course in the review queue for the next try to duplicate.
+      if (course) await api.entities.Course.delete(course.id).catch(() => {});
       toast.error(e.message || "Couldn't submit the course. Your work is still here; try again.");
     } finally {
       setBusy(false);

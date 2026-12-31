@@ -1,11 +1,11 @@
 "use client";
 import { timeAgo } from "@/lib/utils";
 import React, { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { api } from "@/api/client";
 import { useAuth } from "@/lib/AuthContext";
-import { EmptyState, Notice, Page, PageTitle, PillarTag } from "@/components/app/kit";
+import { EmptyState, Notice, Page, PageTitle, Pager, PillarTag } from "@/components/app/kit";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,6 +26,8 @@ function ReviewRow({ course, onDone }) {
     try {
       await api.entities.Course.update(course.id, {
         status,
+        // Publishes the version in this list; the server refuses if the author has changed it since.
+        revision: course.revision,
         review_feedback: status === "rejected" ? feedback : "",
       });
       toast.success(status === "published" ? "Course published" : "Changes requested");
@@ -33,6 +35,7 @@ function ReviewRow({ course, onDone }) {
     } catch (e) {
       toast.error(e.message || "Couldn't save the decision. Try again.");
       setBusy(null);
+      if (e.status === 409) onDone();
     }
   };
   return (
@@ -99,13 +102,23 @@ function ReviewRow({ course, onDone }) {
 export default function StewardReview() {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const { data: pending = [], isLoading } = useQuery({
-    queryKey: ["pendingCourses"],
+  const [page, setPage] = useState(0);
+  const { data, isLoading } = useQuery({
+    queryKey: ["pendingCourses", "list", page],
+    placeholderData: keepPreviousData,
     enabled: user?.role === "admin",
-    queryFn: async () =>
-      (await api.entities.Course.filter({ status: "pending_review" }, { sort: "-created_date", limit: 50 }))
-        .items,
+    // Longest wait first, so new submissions can't push older ones out of sight.
+    queryFn: async () => {
+      const waiting = { status: "pending_review" };
+      const [{ items }, total] = await Promise.all([
+        api.entities.Course.filter(waiting, { sort: "created_date", limit: 50, page }),
+        api.entities.Course.count(waiting),
+      ]);
+      return { items, total };
+    },
   });
+  const pending = data?.items ?? [];
+  const total = data?.total ?? 0;
 
   const crumbs = [{ label: "Steward" }, { label: "Review queue" }];
   if (user?.role !== "admin")
@@ -121,11 +134,11 @@ export default function StewardReview() {
         <PageTitle
           title="Review queue"
           description="Community-submitted courses wait here. Nothing goes live until you publish it."
-          meta={!isLoading && <span className="tabular-nums">{pending.length} waiting</span>}
+          meta={!isLoading && <span className="tabular-nums">{total} waiting</span>}
         />
         {isLoading ? (
           <Skeleton className="h-32 w-full" />
-        ) : pending.length === 0 ? (
+        ) : total === 0 ? (
           <EmptyState title="You're all caught up">New submissions will appear here for review.</EmptyState>
         ) : (
           <ul className="divide-y overflow-hidden rounded-xs border">
@@ -141,6 +154,7 @@ export default function StewardReview() {
             ))}
           </ul>
         )}
+        <Pager page={page} total={total} onPage={setPage} />
       </div>
     </Page>
   );

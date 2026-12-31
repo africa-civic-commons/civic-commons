@@ -1,8 +1,10 @@
+import { useEffect } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { pillarOf } from "@/lib/civic";
 import { ChevronRight, Search, X } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export function Page({ crumbs = [], actions, children, width = "default", className, bodyClassName }) {
@@ -289,5 +291,28 @@ export function SearchField({ value, onChange, placeholder, label, className }) 
         </button>
       )}
     </div>
+  );
+}
+
+/** Previous and next under a paged list; hidden when everything fits on one page. Pages count from 0. */
+export function Pager({ page, size = 50, total = 0, onPage }) {
+  const last = Math.max(Math.ceil(total / size) - 1, 0);
+  // The last row of a page can disappear while it is open, for example once its report is dealt with.
+  useEffect(() => {
+    if (total && page > last) onPage(last);
+  }, [total, page, last, onPage]);
+  if (!last) return null;
+  return (
+    <nav aria-label="Pages" className="flex items-center justify-end gap-3 text-sm">
+      <span className="tabular-nums text-muted-foreground" role="status">
+        {page * size + 1}–{Math.min((page + 1) * size, total)} of {total}
+      </span>
+      <Button variant="outline" size="sm" onClick={() => onPage(page - 1)} disabled={page === 0}>
+        Previous
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => onPage(page + 1)} disabled={page >= last}>
+        Next
+      </Button>
+    </nav>
   );
 }
