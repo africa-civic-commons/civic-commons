@@ -84,7 +84,7 @@ Tests, `docs/`, `apps/api/scripts/seed.mjs` and `apps/web/scripts/` do not serve
   - I2 A token that names an origin (`azp`) is accepted only when that origin is in `WEB_ORIGIN`. Enforced: `apps/api/src/auth.ts` `AuthGuard.verify`.
   - I3 In production the API does not start without its Clerk, origin, admin, webhook, proxy secret and R2 settings. Enforced: `apps/api/src/env.ts` `assertEnv`.
   - I4 Every route has a request limit, counted per account when signed in and per IP address otherwise, unless it is marked `@SkipThrottle`. Requests that carry a token are also limited per IP address before the token is checked. Enforced: `apps/api/src/throttle.ts` `Throttle`, `TokenThrottle`.
-  - I39 The address counted for a caller comes from the web app only when it proves itself with `PROXY_SECRET`, and otherwise from Fly's `Fly-Client-IP`, which Fly is taken to overwrite (assumed). Enforced: `apps/api/src/throttle.ts` `clientIp`; `apps/web/src/proxy.js`.
+  - I39 The address counted for a caller comes from the web app only when it proves itself with `PROXY_SECRET`, and otherwise from Fly's `Fly-Client-IP`, which Fly overwrites (checked on UAT, 2026-12-31). Enforced: `apps/api/src/throttle.ts` `clientIp`; `apps/web/src/proxy.js`.
   - I40 Limits of an hour or more survive a restart and hold across machines. Enforced: `apps/api/src/throttle.ts` `PgThrottlerStorage`.
   - I41 `ADMIN_EMAILS` makes someone a steward only when Clerk reports the address as verified. Enforced: `apps/api/src/auth.ts` `account`.
 - sinks: creation of user rows, steward promotion from `ADMIN_EMAILS`
