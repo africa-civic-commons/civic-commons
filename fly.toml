@@ -7,7 +7,8 @@ primary_region = "lhr"
 
 [deploy]
   # drizzle-kit is a devDependency, so it ships in the image (fine for UAT).
-  release_command = "pnpm db:migrate"
+  # Called directly: pnpm would first reinstall every package, which runs this small machine out of memory.
+  release_command = "node_modules/.bin/drizzle-kit migrate"
 
 [http_service]
   internal_port = 8080
