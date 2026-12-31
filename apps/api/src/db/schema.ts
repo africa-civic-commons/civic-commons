@@ -79,6 +79,8 @@ export const modules = pgTable(
   (t) => [index().on(t.course_id)],
 );
 
+export type AudioTrack = { language: string; url: string; title?: string };
+
 export const lessons = pgTable(
   'lessons',
   {
@@ -92,6 +94,8 @@ export const lessons = pgTable(
     video_url: text(),
     // Lightweight narration for low-bandwidth learners.
     audio_url: text(),
+    // The same lesson spoken in other languages and dialects.
+    audio_tracks: jsonb().$type<AudioTrack[]>().notNull().default([]),
     // A file learners can keep and use, such as a contact sheet (PDF upload or web link).
     toolkit_url: text(),
     toolkit_title: text(),

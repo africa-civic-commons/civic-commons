@@ -16,7 +16,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { z } from 'zod/v4';
 import { isAdmin, SignedIn } from './auth.js';
 import * as s from './db/schema.js';
-import type { User } from './db/schema.js';
+import type { AudioTrack, User } from './db/schema.js';
 import { cleanLesson } from './entities.controller.js';
 
 const text = z.string().nullish();
@@ -55,6 +55,7 @@ type LessonIn = {
   title: string;
   video_url?: string;
   audio_url?: string;
+  audio_tracks?: AudioTrack[];
   toolkit_url?: string;
   toolkit_title?: string;
   content?: string;
@@ -87,6 +88,7 @@ function parseTree(body: any): CourseTree {
             title: str(l.title),
             video_url: str(l.video_url) || undefined,
             audio_url: str(l.audio_url) || undefined,
+            audio_tracks: l.audio_tracks ?? undefined,
             toolkit_url: str(l.toolkit_url) || undefined,
             toolkit_title: str(l.toolkit_title) || undefined,
             content: typeof l.content === 'string' ? l.content : undefined,
@@ -220,6 +222,7 @@ export class AdminCoursesController {
           title: l.title,
           video_url: l.video_url ?? null,
           audio_url: l.audio_url ?? null,
+          audio_tracks: l.audio_tracks ?? [],
           toolkit_url: l.toolkit_url ?? null,
           toolkit_title: l.toolkit_title ?? null,
           content: l.content ?? null,

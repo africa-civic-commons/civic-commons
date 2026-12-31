@@ -97,14 +97,29 @@ const SYSTEM = new Set([
   'rating_count',
 ]);
 const COURSE_ADMIN_FIELDS = ['review_feedback', 'is_starter'];
-// Toolkits are rendered as links, so only web addresses and uploaded files may be saved.
+// Toolkits and audio tracks are rendered as links, so only web addresses and uploaded files may be saved.
 const isLink = (url: unknown) => typeof url === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(url);
+const trimmed = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
-/** Checks a lesson's toolkit link. */
-export function cleanLesson<T extends { toolkit_url?: unknown }>(lesson: T): T {
+/** Checks a lesson's toolkit and audio tracks, and keeps only the known track fields. */
+export function cleanLesson<T extends { toolkit_url?: unknown; audio_tracks?: unknown }>(lesson: T): T {
   if (lesson.toolkit_url && !isLink(lesson.toolkit_url))
     throw new BadRequestException('The toolkit must be an uploaded PDF or a link starting with https://');
-  return lesson;
+  if (lesson.audio_tracks === undefined) return lesson;
+  if (!Array.isArray(lesson.audio_tracks) || lesson.audio_tracks.length > 20)
+    throw new BadRequestException('Audio languages must be a list of up to 20');
+  const audio_tracks = lesson.audio_tracks
+    .map((t) => ({
+      language: trimmed(t?.language, 60),
+      url: trimmed(t?.url, 2000),
+      title: trimmed(t?.title, 200),
+    }))
+    .filter((t) => t.language || t.url);
+  if (audio_tracks.some((t) => !t.language || !isLink(t.url)))
+    throw new BadRequestException(
+      'Each audio language needs a name and an uploaded file or a link starting with https://',
+    );
+  return { ...lesson, audio_tracks };
 }
 const isPrimitive = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v);
 

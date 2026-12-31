@@ -7,6 +7,7 @@ import RichContent from "@/components/learn/RichContent";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { useAuth } from "@/lib/AuthContext";
+import AudioLanguages from "@/components/learn/AudioLanguages";
 import CourseProgress from "@/components/learn/CourseProgress";
 import Toolkit, { ToolkitLink, toolkitName } from "@/components/learn/Toolkit";
 import VideoPlayer from "@/components/learn/VideoPlayer";
@@ -207,6 +208,7 @@ export default function LessonPlayer() {
               </audio>
             </div>
           )}
+          <AudioLanguages key={`audio-${lesson.id}`} tracks={lesson.audio_tracks} />
           <RichContent markdown={lesson.content} />
           <Toolkit lesson={lesson} />
         </article>

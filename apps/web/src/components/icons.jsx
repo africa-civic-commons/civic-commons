@@ -142,6 +142,12 @@ export const LogOut = custom(
 export const PenSquare = custom(
   <path d="M11.5 4.5H6a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h11.5a2 2 0 0 0 2-2v-5.5M17.5 3.8a1.8 1.8 0 0 1 2.6 2.6L12.5 14l-3.3.8.8-3.3z" />,
 );
+export const Pause = custom(
+  <>
+    <rect x="6.5" y="5" width="3.5" height="14" rx="1" />
+    <rect x="14" y="5" width="3.5" height="14" rx="1" />
+  </>,
+);
 export const Play = custom(
   <path d="M7 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 7 5.2z" />,
 );

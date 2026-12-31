@@ -244,6 +244,28 @@ describe('admin course editor', () => {
     }
     await entities.update('Lesson', lesson.id, admin, { toolkit_url: 'https://example.com/b.pdf' });
   });
+
+  test('saves audio in several languages and refuses incomplete or unsafe tracks', async () => {
+    const admin = await makeUser({ role: 'admin' });
+    const tree = (audio_tracks) => ({
+      course: { title: 'T', pillar: 'public_finance' },
+      modules: [{ title: 'M1', lessons: [{ title: 'L1', audio_tracks }] }],
+    });
+    const twi = { language: ' Twi ', url: '/api/uploads/a.mp3', title: '', extra: 1 };
+    const saved = await adminCourses.create(admin, tree([twi, { language: '', url: '' }]));
+    const [lesson] = saved.modules[0].lessons;
+    assert.deepEqual(lesson.audio_tracks, [{ language: 'Twi', url: '/api/uploads/a.mp3', title: '' }]);
+    const bad = [
+      [{ language: 'Twi', url: '' }],
+      [{ language: '', url: '/a.mp3' }],
+      [{ language: 'Twi', url: 'javascript:alert(1)' }],
+      'Twi',
+    ];
+    for (const tracks of bad) {
+      await rejects(adminCourses.create(admin, tree(tracks)), 400);
+      await rejects(entities.update('Lesson', lesson.id, admin, { audio_tracks: tracks }), 400);
+    }
+  });
 });
 
 describe('account deletion', () => {

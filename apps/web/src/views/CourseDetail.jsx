@@ -84,6 +84,7 @@ export default function CourseDetail() {
   const done = new Set(enrollment?.completed_lesson_ids || []);
   const allDone = lessons.length > 0 && done.size >= lessons.length;
   const firstOpen = lessons.find((l) => !done.has(l.id)) || lessons[0];
+  const audioLanguages = [...new Set(lessons.flatMap((l) => (l.audio_tracks || []).map((t) => t.language)))];
   const full = isFullAccess(user);
   const lockedCourse = course.scope === "country_specific" && !full;
   const moderator = user?.role === "admin" || (user && course.created_by_id === user.id);
@@ -199,6 +200,7 @@ export default function CourseDetail() {
                   {course.duration_minutes || 30} min
                 </span>,
               ],
+              audioLanguages.length > 0 && ["Audio in", audioLanguages.join(", ")],
               ["Rating", <RatingSummary key="r" course={course} />],
               ["Language", course.language || "English"],
               [
