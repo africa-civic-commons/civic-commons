@@ -192,6 +192,10 @@ export const Reply = custom(<path d="M9.5 6.5 4.5 11.5l5 5M4.5 11.5H14a5.5 5.5 0
 export const FilePlus = custom(
   <path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5zm0 0v5h5M12 11.5v6m-3-3h6" />,
 );
+// Page with lines, for a text lesson.
+export const FileText = custom(
+  <path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5zm0 0v5h5M8.5 13h7m-7 3.5h5" />,
+);
 // Person with a minus, for removing someone.
 export const UserMinus = custom(
   <>

@@ -227,6 +227,23 @@ describe('admin course editor', () => {
     assert.equal(saved.modules[0].lessons.length, 1);
     await rejects(adminCourses.create(await makeUser(), tree({ title: 'T' })), 403);
   });
+
+  test('saves a lesson toolkit and refuses unsafe links on both write paths', async () => {
+    const admin = await makeUser({ role: 'admin' });
+    const tree = (toolkit_url) => ({
+      course: { title: 'T', pillar: 'public_finance' },
+      modules: [{ title: 'M1', lessons: [{ title: 'L1', toolkit_url, toolkit_title: 'Contacts' }] }],
+    });
+    const saved = await adminCourses.create(admin, tree('/api/uploads/a.pdf'));
+    const [lesson] = saved.modules[0].lessons;
+    assert.equal(lesson.toolkit_url, '/api/uploads/a.pdf');
+    assert.equal(lesson.toolkit_title, 'Contacts');
+    for (const bad of ['javascript:alert(1)', '//evil.example/a.pdf', 'data:text/html,x']) {
+      await rejects(adminCourses.create(admin, tree(bad)), 400);
+      await rejects(entities.update('Lesson', lesson.id, admin, { toolkit_url: bad }), 400);
+    }
+    await entities.update('Lesson', lesson.id, admin, { toolkit_url: 'https://example.com/b.pdf' });
+  });
 });
 
 describe('account deletion', () => {

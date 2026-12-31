@@ -74,4 +74,4 @@ To make an existing user an admin: `UPDATE users SET role = 'admin' WHERE email 
 
 ## Uploads
 
-Lesson videos go through `POST /api/uploads`, which is open to admins, full-access learners and course authors, and limited to 20 uploads an hour per account. The file type is checked from the file bytes, and files are stored in Cloudflare R2 (`R2_BUCKET`) and served through `/api/uploads/:key` with Range support, or straight from R2 when `MEDIA_URL` is set.
+Lesson videos, audio and toolkits (PDF) go through `POST /api/uploads`, which is open to admins, full-access learners and course authors, and limited to 20 uploads an hour per account. The file type is checked from the file bytes, and files are stored in Cloudflare R2 (`R2_BUCKET`) and served through `/api/uploads/:key` with Range support, or straight from R2 when `MEDIA_URL` is set.

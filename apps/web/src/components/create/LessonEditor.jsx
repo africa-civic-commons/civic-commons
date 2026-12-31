@@ -68,6 +68,15 @@ export default function LessonEditor({ lesson, index, onChange, onRemove }) {
       </div>
       {media("video_url", "Video link (YouTube, Vimeo) or upload a file", "video/*")}
       {media("audio_url", "Audio version (MP3, M4A or OGG) for low bandwidth, optional", "audio/*")}
+      {media("toolkit_url", "Toolkit learners can download (PDF or link), optional", "application/pdf")}
+      {lesson.toolkit_url && (
+        <Input
+          value={lesson.toolkit_title || ""}
+          onChange={(e) => onChange({ ...lesson, toolkit_title: e.target.value })}
+          placeholder="Toolkit name, e.g. District officials contact sheet"
+          aria-label="Toolkit name"
+        />
+      )}
       <Textarea
         value={lesson.content || ""}
         onChange={(e) => onChange({ ...lesson, content: e.target.value })}

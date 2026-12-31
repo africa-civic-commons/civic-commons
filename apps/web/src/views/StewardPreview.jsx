@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useAuth } from "@/lib/AuthContext";
 import RichContent from "@/components/learn/RichContent";
+import Toolkit from "@/components/learn/Toolkit";
 import VideoPlayer from "@/components/learn/VideoPlayer";
 import { AdminsOnly } from "@/views/StewardReview";
 import { Page } from "@/components/app/kit";
@@ -52,6 +53,7 @@ export default function StewardPreview() {
               {l.video_url && <VideoPlayer url={l.video_url} title={l.title} />}
               {l.audio_url && <audio controls preload="none" src={l.audio_url} className="w-full" />}
               <RichContent markdown={l.content} />
+              <Toolkit lesson={l} />
             </li>
           ))}
         </ol>

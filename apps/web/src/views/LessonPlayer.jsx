@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { api } from "@/api/client";
 import { useAuth } from "@/lib/AuthContext";
 import CourseProgress from "@/components/learn/CourseProgress";
+import Toolkit, { ToolkitLink, toolkitName } from "@/components/learn/Toolkit";
 import VideoPlayer from "@/components/learn/VideoPlayer";
 import { Button } from "@/components/ui/button";
 import { Notice, Page } from "@/components/app/kit";
@@ -20,6 +21,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Download,
   Headphones,
   Lock,
   X,
@@ -149,6 +151,7 @@ export default function LessonPlayer() {
   );
 
   const isOpen = (i) => i === 0 || done.has(lessons[i - 1].id) || done.has(lessons[i].id);
+  const toolkits = lessons.filter((l, i) => l.toolkit_url && isOpen(i));
   const groups = modules.length
     ? modules.map((m) => ({ id: m.id, title: m.title, items: lessons.filter((l) => l.module_id === m.id) }))
     : [{ id: "all", title: "Lessons", items: lessons }];
@@ -205,6 +208,7 @@ export default function LessonPlayer() {
             </div>
           )}
           <RichContent markdown={lesson.content} />
+          <Toolkit lesson={lesson} />
         </article>
 
         <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:px-8">
@@ -302,6 +306,28 @@ export default function LessonPlayer() {
               </details>
             ))}
           </nav>
+          {toolkits.length > 0 && (
+            <section aria-labelledby="toolkits" className="border-b">
+              <h3 id="toolkits" className="bg-muted px-4 py-3 text-sm font-bold">
+                Toolkits
+              </h3>
+              {toolkits.map((l) => (
+                <ToolkitLink
+                  key={l.id}
+                  lesson={l}
+                  className="flex gap-3 px-4 py-2.5 text-sm leading-snug outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  <Download className="mt-0.5 size-4 shrink-0" role="img" aria-label="Download" />
+                  <span className="min-w-0 flex-1">
+                    {toolkitName(l)}
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      Lesson {lessons.indexOf(l) + 1}
+                    </span>
+                  </span>
+                </ToolkitLink>
+              ))}
+            </section>
+          )}
         </aside>
       ) : (
         <div className="sticky top-20 z-10 hidden size-0 self-start lg:block">

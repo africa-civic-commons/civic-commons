@@ -97,6 +97,15 @@ const SYSTEM = new Set([
   'rating_count',
 ]);
 const COURSE_ADMIN_FIELDS = ['review_feedback', 'is_starter'];
+// Toolkits are rendered as links, so only web addresses and uploaded files may be saved.
+const isLink = (url: unknown) => typeof url === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(url);
+
+/** Checks a lesson's toolkit link. */
+export function cleanLesson<T extends { toolkit_url?: unknown }>(lesson: T): T {
+  if (lesson.toolkit_url && !isLink(lesson.toolkit_url))
+    throw new BadRequestException('The toolkit must be an uploaded PDF or a link starting with https://');
+  return lesson;
+}
 const isPrimitive = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v);
 
 function rule(name: string) {
@@ -113,7 +122,7 @@ function rule(name: string) {
         throw new ForbiddenException('Only stewards can publish or reject courses');
       }
     }
-    return row;
+    return r.table === s.lessons ? cleanLesson(row) : row;
   };
   const canWrite = (user: User, row?: any) =>
     r.write === 'owner'

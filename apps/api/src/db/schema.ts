@@ -92,6 +92,9 @@ export const lessons = pgTable(
     video_url: text(),
     // Lightweight narration for low-bandwidth learners.
     audio_url: text(),
+    // A file learners can keep and use, such as a contact sheet (PDF upload or web link).
+    toolkit_url: text(),
+    toolkit_title: text(),
     content: text(),
     duration_minutes: integer().notNull().default(8),
   },
