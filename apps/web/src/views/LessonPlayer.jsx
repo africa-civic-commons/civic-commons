@@ -7,6 +7,7 @@ import RichContent from "@/components/learn/RichContent";
 import { toast } from "sonner";
 import { api } from "@/api/client";
 import { useAuth } from "@/lib/AuthContext";
+import CourseProgress from "@/components/learn/CourseProgress";
 import VideoPlayer from "@/components/learn/VideoPlayer";
 import { Button } from "@/components/ui/button";
 import { Dial, Meter, Notice, Page } from "@/components/app/kit";
@@ -45,6 +46,13 @@ export default function LessonPlayer() {
     enabled: !!user,
     queryFn: async () =>
       (await api.entities.Enrollment.filter({ course_id: id, created_by_id: user.id }, { limit: 1 }))
+        .items[0] || null,
+  });
+  const { data: cert } = useQuery({
+    queryKey: ["cert", id, user?.id],
+    enabled: !!user,
+    queryFn: async () =>
+      (await api.entities.Certificate.filter({ course_id: id, created_by_id: user.id }, { limit: 1 }))
         .items[0] || null,
   });
 
@@ -143,13 +151,21 @@ export default function LessonPlayer() {
       crumbs={[...base, { label: `Lesson ${idx + 1}` }]}
       width="wide"
       actions={
-        <div className="flex items-center gap-2 lg:hidden">
-          <span className="mr-1 text-xs tabular-nums text-muted-foreground">
-            {idx + 1} / {lessons.length}
-          </span>
-          {step(prev, "Previous lesson", ChevronLeft)}
-          {step(nextOpen ? next : null, "Next lesson", ChevronRight)}
-        </div>
+        <>
+          <CourseProgress
+            courseId={id}
+            done={lessons.filter((l) => done.has(l.id)).length}
+            total={lessons.length}
+            certificateId={cert?.id}
+          />
+          <div className="flex items-center gap-2 lg:hidden">
+            <span className="mr-1 text-xs tabular-nums text-muted-foreground">
+              {idx + 1} / {lessons.length}
+            </span>
+            {step(prev, "Previous lesson", ChevronLeft)}
+            {step(nextOpen ? next : null, "Next lesson", ChevronRight)}
+          </div>
+        </>
       }
       bodyClassName="flex p-0 md:p-0"
     >
@@ -227,12 +243,6 @@ export default function LessonPlayer() {
               {lesson.duration_minutes ? ` · ${lesson.duration_minutes} min` : ""}
             </p>
             <h1 className="type-title">{lesson.title}</h1>
-            <Meter
-              total={lessons.length}
-              done={done.size}
-              className="max-w-48 lg:hidden"
-              label="Course progress"
-            />
           </header>
           {lesson.video_url && (
             <div className="overflow-hidden rounded-xs bg-brand">
