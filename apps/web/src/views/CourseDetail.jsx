@@ -10,6 +10,7 @@ import { courseImage } from "@/lib/civic";
 import { ArrowRight, Award, Lock, MessageCircle } from "@/components/icons";
 import { Dial, Meter, Notice, Page, PillarTag, Properties, Section } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
+import Formats, { FORMATS, courseFormats, lessonFormats } from "@/components/learn/Formats";
 import { RateCourse, RatingSummary, Reviews } from "@/components/app/Rating";
 import { isFullAccess } from "@/lib/civic";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -200,6 +201,12 @@ export default function CourseDetail() {
                   {course.duration_minutes || 30} min
                 </span>,
               ],
+              lessons.length > 0 && [
+                "Formats",
+                courseFormats(lessons)
+                  .map((f) => FORMATS[f].label)
+                  .join(", "),
+              ],
               audioLanguages.length > 0 && ["Audio in", audioLanguages.join(", ")],
               ["Rating", <RatingSummary key="r" course={course} />],
               ["Language", course.language || "English"],
@@ -285,6 +292,7 @@ export default function CourseDetail() {
                               {l.title}
                             </span>
                             {isNext && <Badge variant="brand">Up next</Badge>}
+                            <Formats formats={lessonFormats(l)} className="text-muted-foreground" />
                             <span className="w-14 shrink-0 text-right tabular-nums text-muted-foreground">
                               {l.duration_minutes || 8} min
                             </span>

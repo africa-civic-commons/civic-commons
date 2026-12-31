@@ -9,6 +9,7 @@ import { api } from "@/api/client";
 import { useAuth } from "@/lib/AuthContext";
 import AudioLanguages from "@/components/learn/AudioLanguages";
 import CourseProgress from "@/components/learn/CourseProgress";
+import Formats, { lessonFormats } from "@/components/learn/Formats";
 import Toolkit, { ToolkitLink, toolkitName } from "@/components/learn/Toolkit";
 import VideoPlayer from "@/components/learn/VideoPlayer";
 import { Button } from "@/components/ui/button";
@@ -285,8 +286,8 @@ export default function LessonPlayer() {
                       )}
                       <span className="min-w-0 flex-1">
                         {i + 1}. {l.title}
-                        <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
-                          {minutes(l.duration_minutes || 8)}
+                        <span className="mt-1 flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                          <Formats formats={lessonFormats(l)} /> {minutes(l.duration_minutes || 8)}
                         </span>
                       </span>
                     </>

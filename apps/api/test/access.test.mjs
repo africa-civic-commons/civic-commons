@@ -90,6 +90,18 @@ describe('course visibility', () => {
     );
   });
 
+  test('the catalogue says which formats each course offers', async () => {
+    const admin = await makeUser({ role: 'admin' });
+    const { lesson } = await makeCourse(admin, { status: 'published' });
+    const formats = async () => (await entities.list('Course', null)).items[0].formats;
+    assert.deepEqual(await formats(), []);
+    await entities.update('Lesson', lesson.id, admin, { video_url: 'https://youtu.be/x', audio_url: '' });
+    await entities.update('Lesson', lesson.id, admin, { content: 'Notes' });
+    assert.deepEqual(await formats(), ['video', 'text']);
+    await entities.update('Lesson', lesson.id, admin, { audio_tracks: [{ language: 'Twi', url: '/a.mp3' }] });
+    assert.deepEqual(await formats(), ['video', 'audio', 'text']);
+  });
+
   test('country courses need full access', async () => {
     const admin = await makeUser({ role: 'admin' });
     const { course } = await makeCourse(admin, {

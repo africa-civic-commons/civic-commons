@@ -9,6 +9,7 @@ import { PILLARS, courseImage } from "@/lib/civic";
 import { cn } from "@/lib/utils";
 import { ArrowRight, Clock } from "@/components/icons";
 import { RatingSummary, averageRating } from "@/components/app/Rating";
+import Formats from "@/components/learn/Formats";
 
 const SHOWN = 8;
 
@@ -59,10 +60,11 @@ function CourseTile({ course, className }) {
           {course.title}
         </h3>
         {course.rating_count > 0 && <RatingSummary course={course} className="-mt-2 mb-4 text-ink" />}
-        <div className="mt-auto flex items-center border-t border-line-soft pt-3 text-sm text-steel">
+        <div className="mt-auto flex items-center justify-between border-t border-line-soft pt-3 text-sm text-steel">
           <span className="inline-flex items-center gap-1.5">
             <Clock className="size-4" /> {hours(course.duration_minutes)}
           </span>
+          <Formats formats={course.formats} />
         </div>
       </div>
     </Link>
@@ -144,7 +146,7 @@ function Spotlight({ course }) {
     lessons.length > 0 && `${lessons.length} lessons`,
     course.duration_minutes && `about ${hours(course.duration_minutes)}`,
     "free, with a certificate",
-    lessons.some((l) => l.audio_url) && "audio available",
+    course.formats?.includes("audio") && "audio available",
   ].filter(Boolean);
 
   return (
