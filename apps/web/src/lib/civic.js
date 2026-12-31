@@ -94,9 +94,16 @@ export function currentStreak(user) {
 
 export function toEmbedUrl(url) {
   if (!url) return null;
-  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{11})/);
+  const yt = url.match(
+    /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/,
+  );
   if (yt) return { type: "iframe", src: `https://www.youtube.com/embed/${yt[1]}` };
-  const vm = url.match(/vimeo\.com\/(\d+)/);
-  if (vm) return { type: "iframe", src: `https://player.vimeo.com/video/${vm[1]}` };
+  // Unlisted Vimeo videos carry a hash the embed needs too.
+  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)(?:(?:\/|\?h=)(\w+))?/);
+  if (vm)
+    return {
+      type: "iframe",
+      src: `https://player.vimeo.com/video/${vm[1]}${vm[2] ? `?h=${vm[2]}` : ""}`,
+    };
   return { type: "file", src: url };
 }

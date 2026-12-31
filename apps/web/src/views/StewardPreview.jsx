@@ -49,7 +49,7 @@ export default function StewardPreview() {
                 </p>
                 <h2 className="type-heading">{l.title}</h2>
               </div>
-              {l.video_url && <VideoPlayer url={l.video_url} />}
+              {l.video_url && <VideoPlayer url={l.video_url} title={l.title} />}
               {l.audio_url && <audio controls preload="none" src={l.audio_url} className="w-full" />}
               <RichContent markdown={l.content} />
             </li>

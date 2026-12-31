@@ -245,9 +245,12 @@ export default function LessonPlayer() {
             <h1 className="type-title">{lesson.title}</h1>
           </header>
           {lesson.video_url && (
-            <div className="overflow-hidden rounded-xs bg-brand">
-              <VideoPlayer url={lesson.video_url} />
-            </div>
+            <VideoPlayer
+              key={lesson.id}
+              url={lesson.video_url}
+              title={lesson.title}
+              minutes={lesson.duration_minutes}
+            />
           )}
           {lesson.audio_url && (
             <div className="space-y-2 rounded-xs border p-4">
